@@ -10,6 +10,7 @@ import OrderTrigger from '../order/OrderTrigger';
 import { ShopItem } from '../order/OrderPopupContent';
 import { features } from './DedicatedSidebar';
 import constants from '../../account-sidebar/UsefulLinks/constants';
+import { useDigitalAgentUrl } from '@/hooks/useDigitalAgentUrl';
 import { useProcedureStatus } from '@/data/hooks/procedure/useProcedure';
 import { Procedures } from '@/types/procedure';
 
@@ -33,6 +34,7 @@ export default function AccountSidebar() {
     .getEnvironment();
   const region = environment.getRegion();
   const subsidiary = environment.getUser()?.ovhSubsidiary;
+  const digitalAgentUrl = useDigitalAgentUrl();
   const isEnterprise = environment.getUser()?.enterprise;
 
   const { data: availability } = useFeatureAvailability(
@@ -179,7 +181,7 @@ export default function AccountSidebar() {
       label: t('sidebar_assistance_tickets'),
       isExternal: isEUOrCA,
       href: isEUOrCA
-        ? constants[region].support.tickets(subsidiary)
+        ? digitalAgentUrl || constants[region].support.tickets(subsidiary)
         : navigation.getURL('dedicated', '/ticket'),
       routeMatcher: new RegExp('^/(ticket|support)'),
     });
@@ -262,6 +264,7 @@ export default function AccountSidebar() {
     i18n.language,
     fetchKycIndiaProcedureStatus,
     fetchKycFraudProcedureStatus,
+    digitalAgentUrl,
   ]);
 
   return (

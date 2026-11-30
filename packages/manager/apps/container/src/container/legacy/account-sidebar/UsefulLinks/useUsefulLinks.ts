@@ -6,6 +6,7 @@ import { UsefulLink } from './Link/usefulLink';
 
 import { useShell } from '@/context/useApplicationContext';
 import useContainer from '@/core/container';
+import { useDigitalAgentUrl } from '@/hooks/useDigitalAgentUrl';
 
 import getOdsIcon from '../getOdsIcon';
 import { getSvgIcon } from '../getSvgIcon';
@@ -25,6 +26,7 @@ const useUsefulLinks = (): UseUsefulLinks => {
   const { isLivechatEnabled, setChatbotReduced } = useContainer();
 
   const isEUOrCA = ['EU', 'CA'].includes(region);
+  const digitalAgentUrl = useDigitalAgentUrl();
 
   const getUsefulLinks = (): UsefulLink[] => {
     const trackingPrefix = 'hub::sidebar::useful-links';
@@ -66,7 +68,8 @@ const useUsefulLinks = (): UseUsefulLinks => {
         id: 'tickets',
         external: isEUOrCA,
         href: isEUOrCA
-          ? constants[region].support.tickets(user.ovhSubsidiary)
+          ? digitalAgentUrl ||
+            constants[region].support.tickets(user.ovhSubsidiary)
           : navigation.getURL('dedicated', '#/ticket'),
         tracking: `${trackingPrefix}::go-to-tickets`,
         icon: getOdsIcon(ODS_ICON_NAME.ENVELOP_CONCEPT),
@@ -76,7 +79,9 @@ const useUsefulLinks = (): UseUsefulLinks => {
             {
               id: 'createTicket',
               external: true,
-              href: constants[region].support.createTicket(user.ovhSubsidiary),
+              href:
+                digitalAgentUrl ||
+                constants[region].support.createTicket(user.ovhSubsidiary),
               tracking: `${trackingPrefix}::go-to-create-ticket`,
               icon: getOdsIcon(ODS_ICON_NAME.USER_SUPPORT_CONCEPT),
             },
