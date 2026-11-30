@@ -16,11 +16,13 @@ const usePostCreationRedirectionUrl = () => {
   const [searchParams] = useSearchParams();
   const queryParamUrl = searchParams.get('onsuccess');
   const redirectionUrl = sanitizeUrl(queryParamUrl);
-  const { data: defaultUrl } = useApplications({
+  let { data: defaultUrl } = useApplications({
     select: (applications) =>
       applications.hub?.publicURL ?? `${window.location.origin}/manager`,
   });
-
+  defaultUrl = !defaultUrl?.includes('.us.')
+    ? defaultUrl?.replace('manager.', 'console.')
+    : defaultUrl;
   return redirectionUrl || defaultUrl;
 };
 
@@ -33,8 +35,10 @@ const useProcedureIndiaUrl = () =>
 
 export const useDetailsRedirection = () => {
   const redirectionUrl = usePostCreationRedirectionUrl();
-  const { data: procedureIndiaUrl } = useProcedureIndiaUrl();
-
+  let { data: procedureIndiaUrl } = useProcedureIndiaUrl();
+  procedureIndiaUrl = !procedureIndiaUrl?.includes('.us.')
+    ? procedureIndiaUrl?.replace('manager.', 'console.')
+    : procedureIndiaUrl;
   const {
     data: availability,
     isLoading: isFeatureAvailabilityLoading,

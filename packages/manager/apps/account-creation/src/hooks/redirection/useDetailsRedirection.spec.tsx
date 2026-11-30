@@ -55,7 +55,7 @@ describe('useDetailsRedirection', () => {
     });
 
     await waitFor(() => {
-      expect(result.current?.url).toEqual('https://manager.com/#/hub');
+      expect(result.current?.url).toEqual('https://console.com/#/hub');
     });
   });
 
@@ -101,7 +101,7 @@ describe('useDetailsRedirection', () => {
 
     await waitFor(() => {
       expect(result.current?.url).toEqual(
-        'https://manager.com/#/account/identity-documents',
+        'https://console.com/#/account/identity-documents',
       );
     });
   });
