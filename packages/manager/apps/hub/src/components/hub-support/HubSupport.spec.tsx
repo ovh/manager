@@ -39,6 +39,14 @@ vi.mock('@/data/hooks/apiHubSupport/useHubSupport', () => ({
   useFetchHubSupport: vi.fn(() => useFetchMockValue),
 }));
 
+const { mockUseFeatureAvailability } = vi.hoisted(() => ({
+  mockUseFeatureAvailability: vi.fn(() => ({ data: { 'pnr:beta-manager': false } })),
+}));
+
+vi.mock('@ovh-ux/manager-react-components', () => ({
+  useFeatureAvailability: mockUseFeatureAvailability,
+}));
+
 const mocks = vi.hoisted(() => ({
   environment: {
     getRegion: vi.fn(),
@@ -102,6 +110,25 @@ describe('HubSupport Component', () => {
       expect(hubSupportTable).toBeInTheDocument();
     });
   });
+
+  it.each([
+    ['EU', 'https://console.eu.ovhcloud.com/#/digital-agent'],
+    ['CA', 'https://console.ca.ovhcloud.com/#/digital-agent'],
+  ])(
+    'should link "see all" to the Console v8 support page for %s when pnr:beta-manager is available',
+    async (region, expectedUrl) => {
+      mocks.environment.getRegion.mockReturnValue(region);
+      mockUseFeatureAvailability.mockReturnValue({ data: { 'pnr:beta-manager': true } });
+
+      render(<HubSupport />);
+
+      const osdsLinkElement = screen.getByText('hub_support_see_more').closest('osds-link');
+      await waitFor(() => expect(osdsLinkElement).toHaveAttribute('href', expectedUrl));
+      expect(osdsLinkElement).toHaveAttribute('target', '_blank');
+
+      mockUseFeatureAvailability.mockReturnValue({ data: { 'pnr:beta-manager': false } });
+    },
+  );
 
   it('calls refetch on refresh icon click', async () => {
     render(<HubSupport />);
