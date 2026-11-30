@@ -6,3 +6,10 @@ export const SUPPORT_URLS = {
   viewTicket:
     'https://help.ovhcloud.com/csm?id=csm_ticket&table=sn_customerservice_case&number=CS{ticketId}&view=csp&ovhSubsidiary=',
 };
+
+export const BETA_MANAGER_FEATURE = 'pnr:beta-manager';
+
+export const DIGITAL_AGENT_URLS: Record<string, string> = {
+  EU: 'https://console.eu.ovhcloud.com/#/digital-agent',
+  CA: 'https://console.ca.ovhcloud.com/#/digital-agent',
+};
