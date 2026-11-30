@@ -36,6 +36,11 @@ vi.mock('./AssistanceLinkItem', () => ({
   AssistanceLinkItem: () => <div data-testid="assistance-link-item" />,
 }));
 
+const mockUseDigitalAgentUrl = vi.fn();
+vi.mock('@/hooks/useDigitalAgentUrl', () => ({
+  useDigitalAgentUrl: () => mockUseDigitalAgentUrl(),
+}));
+
 vi.mock('@/container/common/urls-constants', () => ({
   useURL: () => ({
     get: vi.fn(),
@@ -65,6 +70,7 @@ const id = 'assistance-sidebar';
 describe('AssistanceSidebar.component', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockUseDigitalAgentUrl.mockReturnValue(undefined);
   });
 
   it('should render', () => {
@@ -89,6 +95,55 @@ describe('AssistanceSidebar.component', () => {
     expect(
       screen.queryAllByTestId('short-assistance-link-popover-anchor'),
     ).not.toBeNull();
+  });
+
+  describe('Support tickets links', () => {
+    const digitalAgentUrl = 'https://console.eu.ovhcloud.com/#/digital-agent';
+    const cloneTree = () => ({
+      ...assistanceTree,
+      children: assistanceTree.children.map((node) => ({ ...node })),
+    });
+    const getUrl = (tree: typeof assistanceTree, id: string) =>
+      tree.children.find((node) => node.id === id && node.url)?.url;
+
+    it('should redirect tickets links to the Console v8 support page when available', () => {
+      mockUseDigitalAgentUrl.mockReturnValue(digitalAgentUrl);
+      const nodeTree = cloneTree();
+      renderAssistanceSidebar({ ...props, isShort: false, nodeTree });
+      expect(getUrl(nodeTree, 'tickets')).toBe(digitalAgentUrl);
+      expect(getUrl(nodeTree, 'createTicket')).toBe(digitalAgentUrl);
+    });
+
+    it('should redirect AI assistant to the Console v8 support page instead of opening the chatbot when available', () => {
+      mockUseDigitalAgentUrl.mockReturnValue(digitalAgentUrl);
+      const nodeTree = cloneTree();
+      renderAssistanceSidebar({ ...props, isShort: false, nodeTree });
+      const aiChatbotNode = nodeTree.children.find(
+        (node) => node.id === 'ai_chatbot',
+      );
+      expect(aiChatbotNode.url).toBe(digitalAgentUrl);
+      expect(aiChatbotNode.isExternal).toBe(true);
+      aiChatbotNode.onClick();
+      expect(mockSetAIChatbotOpen).not.toHaveBeenCalled();
+    });
+
+    it('should open the AI chatbot when Console v8 is not available', () => {
+      const nodeTree = cloneTree();
+      renderAssistanceSidebar({ ...props, isShort: false, nodeTree });
+      const aiChatbotNode = nodeTree.children.find(
+        (node) => node.id === 'ai_chatbot',
+      );
+      expect(aiChatbotNode.url).toBeUndefined();
+      aiChatbotNode.onClick();
+      expect(mockSetAIChatbotOpen).toHaveBeenCalledWith(true);
+    });
+
+    it('should keep the legacy tickets links when Console v8 is not available', () => {
+      const nodeTree = cloneTree();
+      renderAssistanceSidebar({ ...props, isShort: false, nodeTree });
+      expect(getUrl(nodeTree, 'tickets')).not.toBe(digitalAgentUrl);
+      expect(getUrl(nodeTree, 'createTicket')).not.toBe(digitalAgentUrl);
+    });
   });
 
   describe('AI Chatbot Integration', () => {
