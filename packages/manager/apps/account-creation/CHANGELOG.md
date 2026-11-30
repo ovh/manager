@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.18.0](https://github.com/ovh/manager/compare/@ovh-ux/manager-account-creation-app@0.17.0...@ovh-ux/manager-account-creation-app@0.18.0) (2026-11-30)
+
+
+### Features
+
+* **account-creation:** redirect to console ([311413e](https://github.com/ovh/manager/commit/311413e6b41d5342111b1aeec9bb13b244659e25))
+
+
+
+
+
 # [0.17.0](https://github.com/ovh/manager/compare/@ovh-ux/manager-account-creation-app@0.16.2...@ovh-ux/manager-account-creation-app@0.17.0) (2026-11-26)
 
 
