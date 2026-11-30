@@ -12,13 +12,14 @@ import {
 } from '@ovhcloud/ods-components';
 import { OsdsChip, OsdsIcon, OsdsLink, OsdsText, OsdsTile } from '@ovhcloud/ods-components/react';
 
+import { useFeatureAvailability } from '@ovh-ux/manager-react-components';
 import { ShellContext } from '@ovh-ux/manager-react-shell-client';
 
 import { Skeletons } from '@/components/skeletons/Skeletons.component';
 import { useFetchHubSupport } from '@/data/hooks/apiHubSupport/useHubSupport';
 
 import TileError from '../tile-error/TileError.component';
-import { SUPPORT_URLS } from './HubSupport.constants';
+import { BETA_MANAGER_FEATURE, DIGITAL_AGENT_URLS, SUPPORT_URLS } from './HubSupport.constants';
 import { HubSupportHelp } from './hub-support-help/HubSupportHelp.component';
 import { HubSupportTable } from './hub-support-table/HubSupportTable.component';
 
@@ -32,17 +33,24 @@ export default function HubSupport() {
   const region = environment.getRegion();
   const { ovhSubsidiary } = environment.getUser();
   const isEUOrCA = ['EU', 'CA'].includes(region);
+  const { data: availability } = useFeatureAvailability([BETA_MANAGER_FEATURE]);
+  const isNewConsoleAvailable = Boolean(availability?.[BETA_MANAGER_FEATURE]);
 
   const [urlSeeAll, setUrlSeeAll] = useState<string>('');
 
   useEffect(() => {
     void (async () => {
-      const url = isEUOrCA
-        ? SUPPORT_URLS.allTickets + ovhSubsidiary
-        : ((await navigation.getURL('dedicated', '#/ticket', {})) as string);
+      let url: string;
+      if (!isEUOrCA) {
+        url = (await navigation.getURL('dedicated', '#/ticket', {})) as string;
+      } else if (isNewConsoleAvailable) {
+        url = DIGITAL_AGENT_URLS[region];
+      } else {
+        url = SUPPORT_URLS.allTickets + ovhSubsidiary;
+      }
       setUrlSeeAll(url);
     })();
-  }, []);
+  }, [isNewConsoleAvailable]);
 
   return (
     <OsdsTile className="block w-full p-6" inline>
