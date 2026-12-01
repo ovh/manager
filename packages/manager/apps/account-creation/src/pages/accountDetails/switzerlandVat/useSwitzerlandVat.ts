@@ -2,12 +2,15 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Rule } from '@/types/rule';
 import {
+  droppedIdentifiers,
   groupUidIssue,
   isOption2Restricted,
   isRuleValueInvalid,
   isScope,
+  isSwitzerland,
   isUidMandatory,
   normalizeUid,
+  refusedField,
   uidIssue,
   uidRefusal,
   VatChoice,
@@ -25,6 +28,19 @@ type Params = {
   /** The UID as typed in the form. */
   uid: string;
   setUid: (value: string) => void;
+  /** `GET /me`: what it holds and the category drops is sent empty. */
+  current?: Record<string, unknown> | null;
+};
+
+/** The reason of a 400 from the back end, when it gives one. */
+const refusalMessage = (error: unknown): string | undefined => {
+  const response = (error as {
+    response?: { status?: number; data?: { message?: unknown } };
+  })?.response;
+  const message = response?.data?.message;
+  return response?.status === 400 && typeof message === 'string' && message
+    ? message
+    : undefined;
 };
 
 /**
@@ -37,6 +53,7 @@ export function useSwitzerlandVat({
   rules,
   uid,
   setUid,
+  current,
 }: Params) {
   const { t } = useTranslation('account-details');
   const scope = isScope(country, legalForm);
@@ -52,6 +69,11 @@ export function useSwitzerlandVat({
     if (choice !== picked) setChoice(choice);
   }, [choice, picked]);
   const [groupUid, setGroupUid] = useState('');
+  /** The back end refused the request: its reason and the field it names. */
+  const [refusal, setRefusal] = useState<{
+    field: 'nin' | 'vat' | null;
+    message: string;
+  } | null>(null);
   const [left, setLeft] = useState({ uid: false, group: false });
 
   /** Why the UID is refused: empty, or a value its rule refuses. */
@@ -82,6 +104,12 @@ export function useSwitzerlandVat({
   const showUidProblem = left.uid || choice !== null;
   const showGroupProblem = left.group || !!groupUid;
 
+  // The back end reason replaces ours under the field it names. A `vat`
+  // refusal is the UID's when the VAT is a copy of it.
+  const groupRefused = refusal?.field === 'vat' && choice === 3;
+  const uidRefused =
+    refusal?.field === 'nin' || (refusal?.field === 'vat' && !groupRefused);
+
   /** The identifiers of the request: `vat` always, an empty UID never. */
   const withIdentifiers = <T extends Record<string, unknown>>(data: T) => {
     const { nationalIdentificationNumber: typed, ...rest } = data;
@@ -99,27 +127,50 @@ export function useSwitzerlandVat({
     shown,
     saveBlocked: shown && (choice === null || !!uidProblem || !!groupProblem),
     withIdentifiers,
+    /** Identifiers `/me` holds that a Swiss category no longer describes. */
+    dropped: isSwitzerland(country) ? droppedIdentifiers(rules, current) : {},
+    /** Shows the back end reason of a refusal; `false` when it gives none. */
+    showRefusal: (error: unknown): boolean => {
+      const message = shown ? refusalMessage(error) : undefined;
+      if (!message) return false;
+      setRefusal({ field: refusedField(message), message });
+      return true;
+    },
     block: {
       uid,
       uidMandatory: isUidMandatory(uidRule, choice),
-      uidError:
-        showUidProblem && uidProblem
-          ? t(`account_details_ch_error_uid_${snake(uidProblem)}`)
-          : undefined,
+      uidError: uidRefused
+        ? refusal?.message
+        : (showUidProblem &&
+            uidProblem &&
+            t(`account_details_ch_error_uid_${snake(uidProblem)}`)) ||
+          undefined,
+      refusal: refusal && !refusal.field ? refusal.message : undefined,
       option2Restricted,
-      onUid: setUid,
+      onUid: (value: string) => {
+        setRefusal(null);
+        setUid(value);
+      },
       onUidBlur: () => {
         setLeft((state) => ({ ...state, uid: true }));
         setUid(normalizeUid(uid));
       },
       choice,
-      onChoice: setChoice,
+      onChoice: (next: VatChoice) => {
+        setRefusal(null);
+        setChoice(next);
+      },
       groupUid,
-      groupUidError:
-        showGroupProblem && groupProblem
-          ? t(`account_details_ch_error_group_${snake(groupProblem)}`)
-          : undefined,
-      onGroupUid: setGroupUid,
+      groupUidError: groupRefused
+        ? refusal?.message
+        : (showGroupProblem &&
+            groupProblem &&
+            t(`account_details_ch_error_group_${snake(groupProblem)}`)) ||
+          undefined,
+      onGroupUid: (value: string) => {
+        setRefusal(null);
+        setGroupUid(value);
+      },
       onGroupUidBlur: () => {
         setLeft((state) => ({ ...state, group: true }));
         setGroupUid(normalizeUid(groupUid));

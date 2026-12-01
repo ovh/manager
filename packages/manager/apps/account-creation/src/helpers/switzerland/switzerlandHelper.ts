@@ -152,3 +152,36 @@ export const isOption2Restricted = (
     isRuleValueInvalid(uid, { mandatory: false, regularExpression: vatFormat })
   );
 };
+
+/** The field a back end refusal names, when its message does. */
+export const refusedField = (message?: string | null): 'nin' | 'vat' | null => {
+  const text = message ?? '';
+  if (/nationalIdentificationNumber/.test(text)) return 'nin';
+  return /\bvat\b/i.test(text) ? 'vat' : null;
+};
+
+/** The identifiers a Swiss account holds. */
+const IDENTIFIERS = ['nationalIdentificationNumber', 'vat'] as const;
+
+/** A `GET /me` value as text: `null` / `undefined` become `''`. */
+const storedText = (
+  current: Record<string, unknown> | null | undefined,
+  field: string,
+) => {
+  const value = current?.[field];
+  return value === null || value === undefined ? '' : String(value);
+};
+
+/**
+ * Sends empty every identifier the rules of the category no longer describe
+ * while `/me` holds it (Individual: both).
+ */
+export const droppedIdentifiers = (
+  rules: Rules,
+  current: Record<string, unknown> | null | undefined,
+): Record<string, string> =>
+  Object.fromEntries(
+    IDENTIFIERS.filter(
+      (field) => !rules[field] && storedText(current, field),
+    ).map((field) => [field, '']),
+  );
