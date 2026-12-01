@@ -21,6 +21,7 @@ function Harness({
   return (
     <SwitzerlandVat
       uid=""
+      option2Restricted={false}
       uidMandatory
       onUid={vi.fn()}
       onUidBlur={vi.fn()}
@@ -111,5 +112,36 @@ describe('SwitzerlandVat', () => {
     expect(
       screen.getByRole('textbox', { name: 'account_details_ch_uid_label' }),
     ).toBeInTheDocument();
+  });
+
+  it('should_disable_option_2_and_say_why_when_it_is_restricted', () => {
+    render(<Harness option2Restricted />);
+    expect(screen.getByRole('radio', { name: OPTIONS[1] })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: OPTIONS[0] })).toBeEnabled();
+    expect(screen.getByRole('radio', { name: OPTIONS[2] })).toBeEnabled();
+    const reason = screen.getByText('account_details_ch_vat_choice_restricted');
+    expect(reason).toBeVisible();
+    expect(
+      screen.getByRole('radiogroup').getAttribute('aria-describedby'),
+    ).toContain(reason.id);
+  });
+
+  it('should_change_nothing_when_the_customer_clicks_the_disabled_option_2', async () => {
+    const onChoice = vi.fn();
+    render(<Harness option2Restricted onChoice={onChoice} />);
+    fireEvent.click(screen.getByRole('radio', { name: OPTIONS[1] }));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(onChoice).not.toHaveBeenCalled();
+    expect(
+      screen.getByText('account_details_ch_vat_choice_restricted'),
+    ).toBeVisible();
+  });
+
+  it('should_not_mention_a_restriction_when_option_2_is_available', () => {
+    render(<Harness />);
+    expect(
+      screen.queryByText('account_details_ch_vat_choice_restricted'),
+    ).toBeNull();
+    expect(screen.getByRole('radio', { name: OPTIONS[1] })).toBeEnabled();
   });
 });

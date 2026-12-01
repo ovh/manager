@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Rule } from '@/types/rule';
 import {
   groupUidIssue,
+  isOption2Restricted,
   isRuleValueInvalid,
   isScope,
   isUidMandatory,
@@ -42,7 +43,14 @@ export function useSwitzerlandVat({
   const uidRule = rules.nationalIdentificationNumber;
   // The rules decide: without a UID rule nothing is shown or sent.
   const shown = scope && !!uidRule;
-  const [choice, setChoice] = useState<VatChoice | null>(null);
+  const [picked, setChoice] = useState<VatChoice | null>(null);
+  // Option 2 copies the UID into `vat`: not offered for a UID the `vat`
+  // format refuses (an ADM number). Option 2 selected then falls to option 1.
+  const option2Restricted = shown && isOption2Restricted(rules, uid);
+  const choice = option2Restricted && picked === 2 ? 1 : picked;
+  useEffect(() => {
+    if (choice !== picked) setChoice(choice);
+  }, [choice, picked]);
   const [groupUid, setGroupUid] = useState('');
   const [left, setLeft] = useState({ uid: false, group: false });
 
@@ -53,17 +61,21 @@ export function useSwitzerlandVat({
         ? uidRefusal(uid, legalForm)
         : null)
     : null;
-  /** Why the group UID of option 3 is refused. */
-  const groupProblem =
-    shown && choice === 3
-      ? groupUidIssue(uid, groupUid) ??
-        (isRuleValueInvalid(normalizeUid(groupUid), {
-          mandatory: false,
-          regularExpression: rules.vat?.regularExpression ?? null,
-        })
-          ? ('format' as const)
-          : null)
-      : null;
+  /**
+   * Why the group UID of option 3 is refused. The `vat` format comes before
+   * "same UID": an ADM number is refused as such, option 2 is not offered.
+   */
+  const groupFormatRefused =
+    shown &&
+    choice === 3 &&
+    isRuleValueInvalid(normalizeUid(groupUid), {
+      mandatory: false,
+      regularExpression: rules.vat?.regularExpression ?? null,
+    });
+  let groupProblem: 'required' | 'sameUid' | 'format' | null = null;
+  if (shown && choice === 3) {
+    groupProblem = groupFormatRefused ? 'format' : groupUidIssue(uid, groupUid);
+  }
 
   // A reason waits until the customer has left the field, or answered the
   // choice (the UID), or typed something (the group UID).
@@ -94,6 +106,7 @@ export function useSwitzerlandVat({
         showUidProblem && uidProblem
           ? t(`account_details_ch_error_uid_${snake(uidProblem)}`)
           : undefined,
+      option2Restricted,
       onUid: setUid,
       onUidBlur: () => {
         setLeft((state) => ({ ...state, uid: true }));

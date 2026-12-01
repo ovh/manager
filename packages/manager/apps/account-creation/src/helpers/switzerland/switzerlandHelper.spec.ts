@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   groupUidIssue,
+  isOption2Restricted,
   isRuleValueInvalid,
   isScope,
   isSwitzerland,
@@ -188,5 +189,49 @@ describe('switzerland isRuleValueInvalid', () => {
       isRuleValueInvalid('x', { mandatory: false, regularExpression: '(' }),
     ).toBe(false);
     expect(isRuleValueInvalid('x', undefined)).toBe(false);
+  });
+});
+
+describe('switzerland isOption2Restricted', () => {
+  const rules = {
+    nationalIdentificationNumber: {
+      mandatory: true,
+      regularExpression: '^(CHE|ADM)[0-9]{9}$',
+    },
+    vat: { mandatory: true, regularExpression: '^CHE[0-9]{9}$' },
+  };
+
+  it('should_restrict_option_2_when_the_uid_passes_the_nin_rule_and_fails_the_vat_format', () => {
+    expect(isOption2Restricted(rules, 'ADM100112220')).toBe(true);
+    expect(isOption2Restricted(rules, ' adm-100.112.220')).toBe(true);
+  });
+
+  it('should_not_restrict_option_2_when_the_uid_passes_both_formats', () => {
+    expect(isOption2Restricted(rules, 'CHE100112220')).toBe(false);
+  });
+
+  it('should_not_restrict_option_2_when_the_uid_is_empty_incomplete_or_refused_by_the_nin_rule', () => {
+    expect(isOption2Restricted(rules, '')).toBe(false);
+    expect(isOption2Restricted(rules, 'ADM12')).toBe(false);
+    expect(isOption2Restricted(rules, 'XYZ100112220')).toBe(false);
+  });
+
+  it('should_follow_the_vat_rule_when_its_format_changes', () => {
+    const flipped = {
+      ...rules,
+      vat: { mandatory: true, regularExpression: '^CHE1[0-9]{8}$' },
+    };
+    expect(isOption2Restricted(flipped, 'CHE200000000')).toBe(true);
+    expect(isOption2Restricted(flipped, 'CHE100000000')).toBe(false);
+  });
+
+  it('should_not_restrict_option_2_when_the_rules_are_not_known_or_have_no_vat_format', () => {
+    expect(isOption2Restricted(undefined, 'ADM100112220')).toBe(false);
+    expect(
+      isOption2Restricted(
+        { nationalIdentificationNumber: rules.nationalIdentificationNumber },
+        'ADM100112220',
+      ),
+    ).toBe(false);
   });
 });
