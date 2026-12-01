@@ -1,0 +1,365 @@
+import { ReactNode } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import userContext, { UserContext } from '@/context/user/user.context';
+import { getRules, RulesParam } from '@/data/api/rules';
+import { putMe } from '@/data/api/me';
+import { Rule } from '@/types/rule';
+import AccountDetailsPage from './accountDetails.page';
+
+/*
+ * Account creation, Swiss head office. `POST /newAccount/rules` is mocked per
+ * legal form as the API answers: which identifiers show and their formats are
+ * the rules'; the page adds the VAT choice and what it sends.
+ */
+
+const mocks = vi.hoisted(() => ({
+  me: {} as Record<string, unknown>,
+}));
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string) => key,
+    i18n: { language: 'fr_FR' },
+  }),
+  Trans: ({ i18nKey }: { i18nKey: string }) => i18nKey,
+}));
+
+vi.mock('@/data/api/rules', () => ({ getRules: vi.fn() }));
+vi.mock('@/data/api/suggestion', () => ({
+  getGermanRegistersByCourt: vi.fn(),
+}));
+vi.mock('@/data/api/me', () => ({ putMe: vi.fn() }));
+vi.mock('@/data/api/marketing', () => ({ putSmsConsent: vi.fn() }));
+vi.mock('@/data/hooks/useMe', () => ({
+  useMe: () => ({ data: mocks.me, isLoading: false }),
+}));
+vi.mock('@/hooks/redirection/useDetailsRedirection', () => ({
+  useDetailsRedirection: () => ({ url: '#done', isLoading: false }),
+}));
+vi.mock('@/hooks/tracking/useTracking', () => ({
+  useTrackError: () => ({ trackError: vi.fn() }),
+  useTrackBackButtonClick: () => ({ trackBackButtonClick: vi.fn() }),
+}));
+vi.mock('@/context/tracking/useTracking', () => ({
+  useTrackingContext: () => ({ trackClick: vi.fn(), trackPage: vi.fn() }),
+}));
+vi.mock('@/components/exitGuard/ExitGuard.component', () => ({
+  default: () => null,
+}));
+vi.mock(
+  '@/components/invalidationRedirectGuard/InvalidationRedirectGuard.component',
+  () => ({ default: ({ children }: { children: ReactNode }) => children }),
+);
+vi.mock('@ovh-ux/manager-react-components', () => ({
+  BaseLayout: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  Links: () => null,
+  LinkType: { back: 'back' },
+  Notifications: () => null,
+  OvhSubsidiary: { IN: 'IN' },
+  useNotifications: () => ({ addError: vi.fn(), addSuccess: vi.fn() }),
+}));
+vi.mock('@ovhcloud/ods-react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@ovhcloud/ods-react')>()),
+  PhoneNumber: () => null,
+  PhoneNumberControl: () => null,
+  PhoneNumberCountryList: () => null,
+}));
+vi.mock('@ovhcloud/ods-components/react', async () => {
+  const { odsComponentsMock } = await import('./switzerlandVat/testMocks');
+  return odsComponentsMock;
+});
+
+const rule = (fieldName: string, over: Partial<Rule> = {}): Rule => ({
+  fieldName: fieldName as Rule['fieldName'],
+  mandatory: false,
+  defaultValue: null,
+  examples: null,
+  in: null,
+  maxLength: null,
+  minLength: null,
+  prefix: null,
+  regularExpression: null,
+  ...over,
+});
+
+/** The Swiss identifiers per legal form, as the rules describe them. */
+const swissRules = (legalform?: string) => {
+  if (!legalform || legalform === 'individual') return [];
+  return [
+    rule('organisation', { mandatory: true, maxLength: 60 }),
+    rule('nationalIdentificationNumber', {
+      mandatory: legalform !== 'association',
+      regularExpression:
+        legalform === 'administration'
+          ? '^(CHE|ADM)[0-9]{9}$'
+          : '^CHE[0-9]{9}$',
+    }),
+    rule('vat', { mandatory: true, regularExpression: '^CHE[0-9]{9}$' }),
+  ];
+};
+
+const rulesFor = (params: RulesParam) =>
+  Object.fromEntries(
+    [
+      rule('legalform', { mandatory: true, in: [params.legalform ?? ''] }),
+      rule('country', { mandatory: true, in: ['CH'] }),
+      rule('language', { mandatory: true, in: ['fr_FR'] }),
+      ...(params.country === 'CH' ? swissRules(params.legalform) : []),
+    ].map((entry) => [entry.fieldName, entry]),
+  );
+
+const renderPage = (legalForm: string) => {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const context = ({
+    legalForm,
+    country: 'CH',
+    ovhSubsidiary: 'CH',
+    language: 'fr_FR',
+    isSMSConsentAvailable: false,
+    setLegalForm: vi.fn(),
+    setCountry: vi.fn(),
+    setCompany: vi.fn(),
+  } as unknown) as UserContext;
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <userContext.Provider value={context}>
+        <MemoryRouter>
+          <AccountDetailsPage />
+        </MemoryRouter>
+      </userContext.Provider>
+    </QueryClientProvider>,
+  );
+};
+
+const UID = 'account_details_ch_uid_label';
+const GROUP = 'account_details_ch_group_uid_label';
+const GENERIC_VAT = 'account_details_field_vat';
+const GENERIC_NIN = 'account_details_field_nationalIdentificationNumber';
+const option = (n: 1 | 2 | 3) =>
+  screen.getByRole('radio', {
+    name: `account_details_ch_vat_choice_option_${n}`,
+  });
+const textbox = (name: string) => screen.getByRole('textbox', { name });
+const type = (name: string, value: string) =>
+  fireEvent.change(textbox(name), { target: { value } });
+const confirmButton = () => screen.getByTestId('confirm-btn');
+
+/** The radio group reports a click on the next tick. */
+const choose = async (n: 1 | 2 | 3) => {
+  fireEvent.click(option(n));
+  await waitFor(() => expect(option(n)).toBeChecked());
+};
+
+/** The page with its rules in, and the mandatory fields filled. */
+const openPage = async (legalForm: string) => {
+  const view = renderPage(legalForm);
+  await screen.findByRole('textbox', {
+    name: 'account_details_field_corporation_name',
+  });
+  type('account_details_field_corporation_name', 'ACME SA');
+  fireEvent.click(
+    screen.getByRole('checkbox', {
+      name: 'account_details_field_confirm_send',
+    }),
+  );
+  return view;
+};
+
+const sentBody = async () => {
+  await waitFor(() => expect(confirmButton()).toBeEnabled());
+  fireEvent.click(confirmButton());
+  await waitFor(() => expect(putMe).toHaveBeenCalledTimes(1));
+  return vi.mocked(putMe).mock.calls[0][0] as Record<string, unknown>;
+};
+
+describe('AccountDetailsPage: Swiss head office', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.me = {
+      country: 'CH',
+      language: 'fr_FR',
+      ovhSubsidiary: 'CH',
+      phoneCountry: 'CH',
+    };
+    vi.mocked(getRules).mockImplementation(async (params) => rulesFor(params));
+    vi.mocked(putMe).mockResolvedValue({} as never);
+  });
+
+  describe('choose the VAT registration', () => {
+    it.each(['corporation', 'association', 'administration'])(
+      'should_show_the_uid_and_the_choice_when_%s_has_swiss_rules',
+      async (legalForm) => {
+        await openPage(legalForm);
+        expect(textbox(UID)).toBeInTheDocument();
+        expect(
+          screen.getByRole('radiogroup', {
+            name: 'account_details_ch_vat_choice_legend',
+          }),
+        ).toBeInTheDocument();
+        [1, 2, 3].forEach((n) =>
+          expect(option(n as 1 | 2 | 3)).not.toBeChecked(),
+        );
+        expect(getRules).toHaveBeenLastCalledWith(
+          expect.objectContaining({ country: 'CH', legalform: legalForm }),
+        );
+      },
+    );
+
+    it('should_hide_the_generic_uid_and_vat_fields_when_the_account_is_swiss', async () => {
+      await openPage('corporation');
+      expect(screen.queryByRole('textbox', { name: GENERIC_VAT })).toBeNull();
+      expect(screen.queryByRole('textbox', { name: GENERIC_NIN })).toBeNull();
+      expect(screen.getAllByRole('textbox', { name: UID })).toHaveLength(1);
+    });
+
+    it('should_show_the_uid_before_the_choice_when_the_block_is_displayed', async () => {
+      await openPage('corporation');
+      const controls = Array.from(
+        document.body.querySelectorAll(
+          'input[type=text], input:not([type]), [role=radiogroup]',
+        ),
+      );
+      expect(controls.indexOf(textbox(UID))).toBeLessThan(
+        controls.indexOf(screen.getByRole('radiogroup')),
+      );
+    });
+
+    it('should_show_neither_uid_nor_choice_when_the_rules_describe_no_uid', async () => {
+      vi.mocked(getRules).mockImplementation(async (params) => {
+        const rules = rulesFor(params);
+        delete rules.nationalIdentificationNumber;
+        return rules;
+      });
+      await openPage('corporation');
+      expect(screen.queryByRole('textbox', { name: UID })).toBeNull();
+      expect(screen.queryByRole('radiogroup')).toBeNull();
+    });
+
+    it('should_show_no_identifier_when_the_category_is_individual', async () => {
+      renderPage('individual');
+      await screen.findByTestId('confirm-btn');
+      expect(screen.queryByRole('textbox', { name: UID })).toBeNull();
+      expect(screen.queryByRole('radiogroup')).toBeNull();
+      expect(screen.queryByRole('textbox', { name: GENERIC_VAT })).toBeNull();
+    });
+
+    it('should_disable_the_button_and_ask_for_a_choice_when_no_option_is_selected', async () => {
+      await openPage('corporation');
+      type(UID, 'CHE123456788');
+      await waitFor(() => expect(screen.getByRole('radiogroup')).toBeVisible());
+      expect(
+        screen.getByText('account_details_ch_vat_choice_required'),
+      ).toBeInTheDocument();
+      expect(confirmButton()).toBeDisabled();
+      expect(putMe).not.toHaveBeenCalled();
+
+      await choose(1);
+      expect(
+        screen.queryByText('account_details_ch_vat_choice_required'),
+      ).toBeNull();
+      await waitFor(() => expect(confirmButton()).toBeEnabled());
+    });
+
+    it('should_send_empty_vat_when_option_1_is_chosen', async () => {
+      await openPage('corporation');
+      type(UID, 'CHE123456788');
+      await choose(1);
+      expect(await sentBody()).toEqual(
+        expect.objectContaining({
+          nationalIdentificationNumber: 'CHE123456788',
+          vat: '',
+          legalform: 'corporation',
+        }),
+      );
+    });
+
+    it('should_send_a_copy_of_the_uid_as_vat_when_option_2_is_chosen', async () => {
+      await openPage('corporation');
+      type(UID, 'CHE123456788');
+      await choose(2);
+      expect(await sentBody()).toEqual(
+        expect.objectContaining({
+          nationalIdentificationNumber: 'CHE123456788',
+          vat: 'CHE123456788',
+        }),
+      );
+    });
+
+    it('should_send_the_group_uid_as_vat_when_option_3_is_chosen', async () => {
+      await openPage('corporation');
+      type(UID, 'CHE123456788');
+      await choose(3);
+      type(GROUP, 'CHE100112220');
+      expect(await sentBody()).toEqual(
+        expect.objectContaining({
+          nationalIdentificationNumber: 'CHE123456788',
+          vat: 'CHE100112220',
+        }),
+      );
+    });
+
+    it('should_block_the_creation_when_option_3_has_no_group_uid', async () => {
+      await openPage('corporation');
+      type(UID, 'CHE123456788');
+      await choose(3);
+      await waitFor(() => expect(confirmButton()).toBeDisabled());
+      type(GROUP, 'CHE100112220');
+      await waitFor(() => expect(confirmButton()).toBeEnabled());
+    });
+
+    it('should_never_send_a_hidden_group_uid_when_the_customer_leaves_option_3', async () => {
+      await openPage('corporation');
+      type(UID, 'CHE123456788');
+      await choose(3);
+      type(GROUP, 'CHE100112220');
+      await choose(2);
+      const body = await sentBody();
+      expect(body.vat).toBe('CHE123456788');
+    });
+
+    it('should_keep_the_group_uid_when_the_customer_comes_back_to_option_3', async () => {
+      await openPage('corporation');
+      type(UID, 'CHE123456788');
+      await choose(3);
+      type(GROUP, 'CHE100112220');
+      await choose(1);
+      await choose(3);
+      expect(textbox(GROUP)).toHaveValue('CHE100112220');
+    });
+
+    it('should_not_send_an_empty_uid_but_send_an_empty_vat_when_a_non_profit_chooses_option_1', async () => {
+      await openPage('association');
+      await choose(1);
+      const body = await sentBody();
+      expect(body).not.toHaveProperty('nationalIdentificationNumber');
+      expect(body.vat).toBe('');
+    });
+
+    it('should_never_send_the_choice_or_vat_declared_none_when_the_account_is_created', async () => {
+      await openPage('corporation');
+      type(UID, 'CHE123456788');
+      await choose(2);
+      const body = await sentBody();
+      expect(Object.keys(body)).not.toContain('vatChoice');
+      expect(Object.keys(body)).not.toContain('chVatChoice');
+      expect(Object.keys(body)).not.toContain('vat_declared_none');
+    });
+
+    it('should_send_one_request_only_when_the_customer_clicks_twice', async () => {
+      vi.mocked(putMe).mockReturnValue(new Promise(() => {}));
+      await openPage('corporation');
+      type(UID, 'CHE123456788');
+      await choose(1);
+      await waitFor(() => expect(confirmButton()).toBeEnabled());
+      fireEvent.click(confirmButton());
+      await waitFor(() => expect(confirmButton()).toBeDisabled());
+      fireEvent.click(confirmButton());
+      expect(putMe).toHaveBeenCalledTimes(1);
+    });
+  });
+});
