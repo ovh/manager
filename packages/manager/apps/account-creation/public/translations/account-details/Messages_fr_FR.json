@@ -121,5 +121,12 @@
   "account_details_ch_vat_choice_option_2": "Je suis assujetti à la TVA, mon numéro de TVA correspond à mon IDE.",
   "account_details_ch_vat_choice_option_3": "Je suis assujetti à la TVA, mon numéro de TVA correspond à un autre IDE (groupe TVA ou siège).",
   "account_details_ch_group_uid_label": "IDE du groupe TVA ou du siège",
-  "account_details_ch_group_uid_hint": "IDE de votre groupe TVA, ou de votre siège, sous lequel votre numéro de TVA est enregistré."
+  "account_details_ch_group_uid_hint": "IDE de votre groupe TVA, ou de votre siège, sous lequel votre numéro de TVA est enregistré.",
+  "account_details_ch_error_uid_required": "L'IDE est obligatoire.",
+  "account_details_ch_error_uid_required_to_be_registered": "L'IDE est obligatoire pour être assujetti à la TVA.",
+  "account_details_ch_error_uid_format": "Format d'IDE invalide.",
+  "account_details_ch_error_uid_adm_number": "Un numéro ADM n'est pas un IDE d'entreprise.",
+  "account_details_ch_error_group_required": "Saisissez l'IDE du groupe TVA ou du siège.",
+  "account_details_ch_error_group_same_uid": "Même IDE : choisissez la deuxième option.",
+  "account_details_ch_error_group_format": "Format d'IDE invalide."
 }
