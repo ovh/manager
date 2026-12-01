@@ -21,6 +21,8 @@ type SwitzerlandVatProps = {
   uidMandatory: boolean;
   /** Why the UID is refused, already worded. */
   uidError?: string;
+  /** Option 2 is disabled: the UID cannot be copied into `vat`. */
+  option2Restricted: boolean;
   onUid: (value: string) => void;
   onUidBlur: () => void;
   choice: VatChoice | null;
@@ -40,6 +42,7 @@ export default function SwitzerlandVat({
   uid,
   uidMandatory,
   uidError,
+  option2Restricted,
   onUid,
   onUidBlur,
   choice,
@@ -52,6 +55,11 @@ export default function SwitzerlandVat({
   const { t } = useTranslation('account-details');
   const legendId = 'chVatChoiceLegend';
   const requiredId = 'chVatChoiceRequired';
+  const restrictedId = 'chVatChoiceRestricted';
+  const describedBy =
+    [choice === null && requiredId, option2Restricted && restrictedId]
+      .filter(Boolean)
+      .join(' ') || undefined;
 
   return (
     <>
@@ -90,7 +98,7 @@ export default function SwitzerlandVat({
         <RadioGroup
           aria-labelledby={legendId}
           aria-invalid={choice === null ? true : undefined}
-          aria-describedby={choice === null ? requiredId : undefined}
+          aria-describedby={describedBy}
           value={choice ? String(choice) : ''}
           onValueChange={({ value }) => {
             if (value) onChoice(Number(value) as VatChoice);
@@ -101,6 +109,7 @@ export default function SwitzerlandVat({
               key={option}
               value={String(option)}
               invalid={choice === null}
+              disabled={option2Restricted && option === 2}
             >
               <RadioControl />
               <RadioLabel>
@@ -109,6 +118,11 @@ export default function SwitzerlandVat({
             </Radio>
           ))}
         </RadioGroup>
+        {option2Restricted && (
+          <OdsText id={restrictedId} preset="caption">
+            {t('account_details_ch_vat_choice_restricted')}
+          </OdsText>
+        )}
         {choice === null && (
           <OdsText id={requiredId} className={ERROR_CLASS} preset="caption">
             {t('account_details_ch_vat_choice_required')}

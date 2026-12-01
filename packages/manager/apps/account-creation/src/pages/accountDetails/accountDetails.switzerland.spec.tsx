@@ -561,4 +561,130 @@ describe('AccountDetailsPage: Swiss head office', () => {
       expect(confirmButton()).toBeDisabled();
     });
   });
+
+  describe('restrict the VAT registration for an ADM UID', () => {
+    const leave = (name: string) => fireEvent.blur(textbox(name));
+    const RESTRICTED = 'account_details_ch_vat_choice_restricted';
+
+    it('should_disable_option_2_and_keep_1_and_3_when_the_uid_is_refused_by_the_vat_format', async () => {
+      await openPage('administration');
+      type(UID, 'ADM100112220');
+      leave(UID);
+      expect(option(2)).toBeDisabled();
+      expect(option(1)).toBeEnabled();
+      expect(option(3)).toBeEnabled();
+      expect(screen.getByText(RESTRICTED)).toBeVisible();
+    });
+
+    it('should_force_no_option_and_block_the_creation_when_the_uid_is_an_adm_number', async () => {
+      await openPage('administration');
+      type(UID, 'ADM100112220');
+      leave(UID);
+      [1, 2, 3].forEach((n) =>
+        expect(option(n as 1 | 2 | 3)).not.toBeChecked(),
+      );
+      expect(
+        screen.getByText('account_details_ch_vat_choice_required'),
+      ).toBeInTheDocument();
+      expect(confirmButton()).toBeDisabled();
+    });
+
+    it('should_select_option_1_and_send_empty_vat_when_option_2_was_chosen_and_the_uid_becomes_an_adm_number', async () => {
+      await openPage('administration');
+      type(UID, 'CHE106470439');
+      await choose(2);
+      type(UID, 'ADM100112220');
+      leave(UID);
+      await waitFor(() => expect(option(1)).toBeChecked());
+      expect(option(2)).toBeDisabled();
+      const body = await sentBody();
+      expect(body).toEqual(
+        expect.objectContaining({
+          nationalIdentificationNumber: 'ADM100112220',
+          vat: '',
+        }),
+      );
+    });
+
+    it('should_keep_option_3_and_its_group_uid_when_the_uid_becomes_an_adm_number', async () => {
+      await openPage('administration');
+      type(UID, 'CHE106470439');
+      await choose(3);
+      type(GROUP, 'CHE100000070');
+      type(UID, 'ADM100112220');
+      leave(UID);
+      expect(option(3)).toBeChecked();
+      expect(textbox(GROUP)).toHaveValue('CHE100000070');
+      expect(await sentBody()).toEqual(
+        expect.objectContaining({
+          nationalIdentificationNumber: 'ADM100112220',
+          vat: 'CHE100000070',
+        }),
+      );
+    });
+
+    it('should_refuse_an_adm_number_as_group_uid_when_an_adm_account_chooses_option_3', async () => {
+      await openPage('administration');
+      type(UID, 'ADM100112220');
+      await choose(3);
+      type(GROUP, 'ADM100112220');
+      leave(GROUP);
+      expect(
+        screen.getByText('account_details_ch_error_group_format'),
+      ).toBeInTheDocument();
+      expect(confirmButton()).toBeDisabled();
+    });
+
+    it('should_release_option_2_and_keep_option_1_when_the_uid_becomes_a_che_uid', async () => {
+      await openPage('administration');
+      type(UID, 'ADM100112220');
+      await choose(1);
+      type(UID, 'CHE106470439');
+      leave(UID);
+      expect(option(2)).toBeEnabled();
+      expect(screen.queryByText(RESTRICTED)).toBeNull();
+      expect(option(1)).toBeChecked();
+      expect((await sentBody()).vat).toBe('');
+    });
+
+    it.each(['', 'ADM1001'])(
+      'should_not_restrict_option_2_when_the_uid_is_empty_or_incomplete_(%s)',
+      async (value) => {
+        await openPage('administration');
+        type(UID, value);
+        leave(UID);
+        expect(option(2)).toBeEnabled();
+        expect(screen.queryByText(RESTRICTED)).toBeNull();
+      },
+    );
+
+    it('should_not_restrict_option_2_when_a_company_enters_an_adm_number_refused_by_its_own_rule', async () => {
+      await openPage('corporation');
+      type(UID, 'ADM100112220');
+      leave(UID);
+      expect(option(2)).toBeEnabled();
+      expect(
+        screen.getByText('account_details_ch_error_uid_adm_number'),
+      ).toBeInTheDocument();
+    });
+
+    it('should_decide_from_the_vat_rule_format_when_the_rule_changes', async () => {
+      // A CHE number the vat rule would refuse restricts option 2 too: no prefix test.
+      vi.mocked(getRules).mockImplementation(async (params) => {
+        const rules = rulesFor(params);
+        rules.vat = rule('vat', {
+          mandatory: true,
+          regularExpression: '^CHE1[0-9]{8}$',
+        });
+        return rules;
+      });
+      await openPage('corporation');
+      type(UID, 'CHE200000000');
+      leave(UID);
+      expect(option(2)).toBeDisabled();
+      type(UID, 'CHE100000070');
+      leave(UID);
+      expect(option(2)).toBeEnabled();
+    });
+  });
 });
