@@ -128,3 +128,27 @@ export const isRuleValueInvalid = (
     return false;
   }
 };
+
+type Rules = Partial<Record<string, Pick<Rule, 'mandatory'> & Partial<Rule>>>;
+
+/**
+ * Option 2 copies the UID into `vat`: it is not offered when the UID passes
+ * the `nin` rule and fails the format of the `vat` rule (an ADM number). An
+ * empty, incomplete or refused UID restricts nothing: the UID rule refuses
+ * it. The decision is the rules' formats, never the shape of the UID.
+ */
+export const isOption2Restricted = (
+  rules: Rules | undefined,
+  nin: string | null | undefined,
+): boolean => {
+  const uid = normalizeUid(nin);
+  const ninRule = rules?.nationalIdentificationNumber;
+  const vatFormat = rules?.vat?.regularExpression;
+  return (
+    !!uid &&
+    !!ninRule &&
+    !!vatFormat &&
+    !isRuleValueInvalid(uid, ninRule) &&
+    isRuleValueInvalid(uid, { mandatory: false, regularExpression: vatFormat })
+  );
+};
