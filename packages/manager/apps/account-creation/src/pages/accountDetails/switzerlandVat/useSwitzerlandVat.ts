@@ -1,11 +1,21 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Rule } from '@/types/rule';
 import {
+  groupUidIssue,
+  isRuleValueInvalid,
   isScope,
+  isUidMandatory,
   normalizeUid,
+  uidIssue,
+  uidRefusal,
   VatChoice,
   vatFor,
 } from '@/helpers/switzerland/switzerlandHelper';
+
+/** `requiredToBeRegistered` as the key part `required_to_be_registered`. */
+const snake = (code: string) =>
+  code.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 
 type Params = {
   country?: string | null;
@@ -27,13 +37,38 @@ export function useSwitzerlandVat({
   uid,
   setUid,
 }: Params) {
+  const { t } = useTranslation('account-details');
   const scope = isScope(country, legalForm);
+  const uidRule = rules.nationalIdentificationNumber;
   // The rules decide: without a UID rule nothing is shown or sent.
-  const shown = scope && !!rules.nationalIdentificationNumber;
+  const shown = scope && !!uidRule;
   const [choice, setChoice] = useState<VatChoice | null>(null);
   const [groupUid, setGroupUid] = useState('');
+  const [left, setLeft] = useState({ uid: false, group: false });
 
-  const groupMissing = shown && choice === 3 && !normalizeUid(groupUid);
+  /** Why the UID is refused: empty, or a value its rule refuses. */
+  const uidProblem = shown
+    ? uidIssue(uidRule, choice, uid) ??
+      (isRuleValueInvalid(normalizeUid(uid), uidRule)
+        ? uidRefusal(uid, legalForm)
+        : null)
+    : null;
+  /** Why the group UID of option 3 is refused. */
+  const groupProblem =
+    shown && choice === 3
+      ? groupUidIssue(uid, groupUid) ??
+        (isRuleValueInvalid(normalizeUid(groupUid), {
+          mandatory: false,
+          regularExpression: rules.vat?.regularExpression ?? null,
+        })
+          ? ('format' as const)
+          : null)
+      : null;
+
+  // A reason waits until the customer has left the field, or answered the
+  // choice (the UID), or typed something (the group UID).
+  const showUidProblem = left.uid || choice !== null;
+  const showGroupProblem = left.group || !!groupUid;
 
   /** The identifiers of the request: `vat` always, an empty UID never. */
   const withIdentifiers = <T extends Record<string, unknown>>(data: T) => {
@@ -50,18 +85,32 @@ export function useSwitzerlandVat({
     /** A Swiss business category: the generic UID and VAT fields never show. */
     scope,
     shown,
-    saveBlocked: shown && (choice === null || groupMissing),
+    saveBlocked: shown && (choice === null || !!uidProblem || !!groupProblem),
     withIdentifiers,
     block: {
       uid,
-      uidMandatory: !!rules.nationalIdentificationNumber?.mandatory,
+      uidMandatory: isUidMandatory(uidRule, choice),
+      uidError:
+        showUidProblem && uidProblem
+          ? t(`account_details_ch_error_uid_${snake(uidProblem)}`)
+          : undefined,
       onUid: setUid,
-      onUidBlur: () => {},
+      onUidBlur: () => {
+        setLeft((state) => ({ ...state, uid: true }));
+        setUid(normalizeUid(uid));
+      },
       choice,
       onChoice: setChoice,
       groupUid,
+      groupUidError:
+        showGroupProblem && groupProblem
+          ? t(`account_details_ch_error_group_${snake(groupProblem)}`)
+          : undefined,
       onGroupUid: setGroupUid,
-      onGroupUidBlur: () => {},
+      onGroupUidBlur: () => {
+        setLeft((state) => ({ ...state, group: true }));
+        setGroupUid(normalizeUid(groupUid));
+      },
     },
   };
 }
