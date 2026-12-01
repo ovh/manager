@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import {
   OdsFormField,
   OdsInput,
+  OdsMessage,
   OdsText,
 } from '@ovhcloud/ods-components/react';
 import {
@@ -23,6 +24,8 @@ type SwitzerlandVatProps = {
   uidError?: string;
   /** Option 2 is disabled: the UID cannot be copied into `vat`. */
   option2Restricted: boolean;
+  /** A back end refusal that names no field. */
+  refusal?: string;
   onUid: (value: string) => void;
   onUidBlur: () => void;
   choice: VatChoice | null;
@@ -43,6 +46,7 @@ export default function SwitzerlandVat({
   uidMandatory,
   uidError,
   option2Restricted,
+  refusal,
   onUid,
   onUidBlur,
   choice,
@@ -90,6 +94,11 @@ export default function SwitzerlandVat({
           <OdsText preset="caption">{t('account_details_ch_uid_hint')}</OdsText>
         )}
       </OdsFormField>
+      {refusal && (
+        <OdsMessage color="critical" isDismissible={false}>
+          <OdsText preset="paragraph">{refusal}</OdsText>
+        </OdsMessage>
+      )}
       <div className="flex flex-col gap-2">
         <OdsText id={legendId} preset="caption">
           {t('account_details_ch_vat_choice_legend')}

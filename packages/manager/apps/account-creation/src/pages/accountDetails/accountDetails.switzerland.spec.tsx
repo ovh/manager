@@ -1,6 +1,12 @@
 import { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import userContext, { UserContext } from '@/context/user/user.context';
@@ -17,6 +23,8 @@ import AccountDetailsPage from './accountDetails.page';
 
 const mocks = vi.hoisted(() => ({
   me: {} as Record<string, unknown>,
+  addError: vi.fn(),
+  addSuccess: vi.fn(),
 }));
 
 vi.mock('react-i18next', () => ({
@@ -59,7 +67,10 @@ vi.mock('@ovh-ux/manager-react-components', () => ({
   LinkType: { back: 'back' },
   Notifications: () => null,
   OvhSubsidiary: { IN: 'IN' },
-  useNotifications: () => ({ addError: vi.fn(), addSuccess: vi.fn() }),
+  useNotifications: () => ({
+    addError: mocks.addError,
+    addSuccess: mocks.addSuccess,
+  }),
 }));
 vi.mock('@ovhcloud/ods-react', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@ovhcloud/ods-react')>()),
@@ -105,20 +116,22 @@ const rulesFor = (params: RulesParam) =>
   Object.fromEntries(
     [
       rule('legalform', { mandatory: true, in: [params.legalform ?? ''] }),
-      rule('country', { mandatory: true, in: ['CH'] }),
+      rule('country', { mandatory: true, in: [params.country ?? ''] }),
       rule('language', { mandatory: true, in: ['fr_FR'] }),
       ...(params.country === 'CH' ? swissRules(params.legalform) : []),
     ].map((entry) => [entry.fieldName, entry]),
   );
 
-const renderPage = (legalForm: string) => {
-  const queryClient = new QueryClient({
+let queryClient: QueryClient;
+
+const renderPage = (legalForm: string, country = 'CH') => {
+  queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   const context = ({
     legalForm,
-    country: 'CH',
-    ovhSubsidiary: 'CH',
+    country,
+    ovhSubsidiary: country,
     language: 'fr_FR',
     isSMSConsentAvailable: false,
     setLegalForm: vi.fn(),
@@ -685,6 +698,262 @@ describe('AccountDetailsPage: Swiss head office', () => {
       type(UID, 'CHE100000070');
       leave(UID);
       expect(option(2)).toBeEnabled();
+    });
+  });
+  describe('change the category', () => {
+    it('should_send_empty_the_identifiers_me_holds_when_the_category_is_individual', async () => {
+      mocks.me = {
+        ...mocks.me,
+        vat: 'CHE100112220',
+        nationalIdentificationNumber: 'CHE123456788',
+      };
+      renderPage('individual');
+      fireEvent.click(
+        await screen.findByRole('checkbox', {
+          name: 'account_details_field_confirm_send',
+        }),
+      );
+      expect(await sentBody()).toEqual(
+        expect.objectContaining({
+          vat: '',
+          nationalIdentificationNumber: '',
+        }),
+      );
+    });
+
+    it('should_send_only_the_identifier_me_holds_when_the_category_is_individual', async () => {
+      mocks.me = { ...mocks.me, vat: 'CHE100112220' };
+      renderPage('individual');
+      fireEvent.click(
+        await screen.findByRole('checkbox', {
+          name: 'account_details_field_confirm_send',
+        }),
+      );
+      const body = await sentBody();
+      expect(body.vat).toBe('');
+      expect(body).not.toHaveProperty('nationalIdentificationNumber');
+    });
+
+    it('should_send_no_identifier_when_me_holds_none_and_the_category_is_individual', async () => {
+      renderPage('individual');
+      fireEvent.click(
+        await screen.findByRole('checkbox', {
+          name: 'account_details_field_confirm_send',
+        }),
+      );
+      const body = await sentBody();
+      expect(body).not.toHaveProperty('vat');
+      expect(body).not.toHaveProperty('nationalIdentificationNumber');
+    });
+
+    it('should_start_with_an_empty_form_and_the_new_rules_when_the_customer_comes_back_with_another_category', async () => {
+      const company = await openPage('corporation');
+      type(UID, 'CHE123456788');
+      await choose(2);
+      // Back to the account type step: the details page is left…
+      company.unmount();
+
+      // …and opened again for the new category, with its rules.
+      await openPage('administration');
+      expect(getRules).toHaveBeenLastCalledWith(
+        expect.objectContaining({ legalform: 'administration' }),
+      );
+      expect(textbox(UID)).toHaveValue('');
+      [1, 2, 3].forEach((n) =>
+        expect(option(n as 1 | 2 | 3)).not.toBeChecked(),
+      );
+      type(UID, 'ADM100112220');
+      await choose(1);
+      const body = await sentBody();
+      expect(body).toEqual(
+        expect.objectContaining({
+          nationalIdentificationNumber: 'ADM100112220',
+          legalform: 'administration',
+          vat: '',
+        }),
+      );
+    });
+
+    it('should_start_with_an_empty_form_and_block_the_creation_when_the_customer_comes_back_with_the_same_category', async () => {
+      const first = await openPage('corporation');
+      type(UID, 'CHE123456788');
+      await choose(1);
+      first.unmount();
+
+      await openPage('corporation');
+      expect(textbox(UID)).toHaveValue('');
+      [1, 2, 3].forEach((n) =>
+        expect(option(n as 1 | 2 | 3)).not.toBeChecked(),
+      );
+      expect(confirmButton()).toBeDisabled();
+    });
+
+    it('should_never_send_a_value_typed_for_another_category_when_the_customer_returns', async () => {
+      const first = await openPage('corporation');
+      type(UID, 'CHE123456788');
+      await choose(3);
+      type(GROUP, 'CHE100112220');
+      first.unmount();
+
+      await openPage('association');
+      await choose(1);
+      const body = await sentBody();
+      expect(body).not.toHaveProperty('nationalIdentificationNumber');
+      expect(body.vat).toBe('');
+    });
+  });
+
+  describe('rules request fails', () => {
+    const MESSAGE = 'account_details_ch_rules_error';
+    const RETRY = 'account_details_ch_rules_retry';
+
+    it('should_show_a_message_and_a_retry_and_no_field_when_the_first_rules_request_fails', async () => {
+      vi.mocked(getRules).mockRejectedValue(new Error('Boom'));
+      renderPage('corporation');
+      expect(await screen.findByText(MESSAGE)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: RETRY })).toBeEnabled();
+      expect(screen.queryByRole('textbox', { name: UID })).toBeNull();
+      expect(screen.queryByRole('radiogroup')).toBeNull();
+      expect(screen.queryByTestId('confirm-btn')).toBeNull();
+      expect(putMe).not.toHaveBeenCalled();
+    });
+
+    it('should_show_the_fields_with_no_option_selected_when_the_retry_succeeds', async () => {
+      vi.mocked(getRules).mockRejectedValueOnce(new Error('Boom'));
+      renderPage('corporation');
+      fireEvent.click(await screen.findByRole('button', { name: RETRY }));
+      expect(
+        await screen.findByRole('textbox', { name: UID }),
+      ).toBeInTheDocument();
+      [1, 2, 3].forEach((n) =>
+        expect(option(n as 1 | 2 | 3)).not.toBeChecked(),
+      );
+      expect(screen.queryByText(MESSAGE)).toBeNull();
+    });
+
+    it('should_keep_the_previous_answer_and_block_the_creation_when_a_refresh_fails', async () => {
+      await openPage('corporation');
+      type(UID, 'CHE123456788');
+      await choose(1);
+      await waitFor(() => expect(confirmButton()).toBeEnabled());
+      vi.mocked(getRules).mockRejectedValue(new Error('Boom'));
+      await act(() =>
+        queryClient.refetchQueries({ queryKey: ['/newAccount/rules'] }),
+      );
+      expect(await screen.findByText(MESSAGE)).toBeInTheDocument();
+      expect(textbox(UID)).toHaveValue('CHE123456788');
+      expect(confirmButton()).toBeDisabled();
+    });
+
+    it('should_keep_the_skeleton_without_message_when_the_account_is_not_swiss', async () => {
+      vi.mocked(getRules).mockRejectedValue(new Error('Boom'));
+      renderPage('corporation', 'DE');
+      await waitFor(() => expect(getRules).toHaveBeenCalled());
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(screen.queryByText(MESSAGE)).toBeNull();
+      expect(screen.queryByRole('button', { name: RETRY })).toBeNull();
+      expect(screen.queryByTestId('confirm-btn')).toBeNull();
+    });
+  });
+
+  describe('show the backend refusal', () => {
+    const refusal = (message: string, status = 400) =>
+      Object.assign(new Error('Request failed'), {
+        response: { status, data: { message } },
+      });
+    const WRONG_DIGIT =
+      'Invalid nationalIdentificationNumber: wrong check digit';
+
+    it('should_show_the_reason_under_the_uid_and_keep_the_value_when_the_backend_names_the_uid', async () => {
+      vi.mocked(putMe).mockRejectedValue(refusal(WRONG_DIGIT));
+      await openPage('corporation');
+      type(UID, 'CHE123456789');
+      await choose(1);
+      await sentBody();
+      expect(await screen.findByText(WRONG_DIGIT)).toBeInTheDocument();
+      expect(textbox(UID)).toHaveValue('CHE123456789');
+      expect(mocks.addError).not.toHaveBeenCalled();
+      expect(mocks.addSuccess).not.toHaveBeenCalled();
+    });
+
+    it('should_show_the_reason_under_the_group_uid_when_the_backend_names_the_vat_in_option_3', async () => {
+      vi.mocked(putMe).mockRejectedValue(
+        refusal('Invalid vat: wrong check digit'),
+      );
+      await openPage('corporation');
+      type(UID, 'CHE123456788');
+      await choose(3);
+      type(GROUP, 'CHE100112221');
+      await sentBody();
+      const reason = await screen.findByText('Invalid vat: wrong check digit');
+      expect(textbox(GROUP).closest('div')).toContainElement(reason);
+      expect(textbox(GROUP)).toHaveValue('CHE100112221');
+    });
+
+    it('should_show_the_reason_under_the_uid_when_the_backend_names_the_vat_in_option_2', async () => {
+      vi.mocked(putMe).mockRejectedValue(
+        refusal('Invalid vat: wrong check digit'),
+      );
+      await openPage('corporation');
+      type(UID, 'CHE123456789');
+      await choose(2);
+      await sentBody();
+      const reason = await screen.findByText('Invalid vat: wrong check digit');
+      expect(textbox(UID).closest('div')).toContainElement(reason);
+    });
+
+    it('should_show_the_reason_above_the_choice_when_the_backend_names_no_field', async () => {
+      vi.mocked(putMe).mockRejectedValue(refusal('Account refused'));
+      await openPage('corporation');
+      type(UID, 'CHE123456788');
+      await choose(1);
+      await sentBody();
+      const reason = await screen.findByText('Account refused');
+      expect(
+        reason.compareDocumentPosition(screen.getByRole('radiogroup')),
+      ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(textbox(UID)).toHaveValue('CHE123456788');
+    });
+
+    it('should_clear_the_reason_when_the_customer_edits_the_uid', async () => {
+      vi.mocked(putMe).mockRejectedValue(refusal(WRONG_DIGIT));
+      await openPage('corporation');
+      type(UID, 'CHE123456789');
+      await choose(1);
+      await sentBody();
+      await screen.findByText(WRONG_DIGIT);
+      type(UID, 'CHE123456788');
+      expect(screen.queryByText(WRONG_DIGIT)).toBeNull();
+    });
+
+    it.each([
+      ['a server error', refusal('Internal error', 500)],
+      ['a network error', new Error('Network Error')],
+      ['a refusal without a message', refusal('', 400)],
+    ])(
+      'should_show_the_generic_notification_when_the_request_fails_with_%s',
+      async (_name, failure) => {
+        vi.mocked(putMe).mockRejectedValue(failure);
+        await openPage('corporation');
+        type(UID, 'CHE123456788');
+        await choose(1);
+        await sentBody();
+        await waitFor(() => expect(mocks.addError).toHaveBeenCalledTimes(1));
+        expect(screen.queryByText('Internal error')).toBeNull();
+      },
+    );
+
+    it('should_show_the_generic_notification_only_when_the_account_is_not_swiss', async () => {
+      vi.mocked(putMe).mockRejectedValue(refusal(WRONG_DIGIT));
+      renderPage('corporation', 'DE');
+      fireEvent.click(
+        await screen.findByRole('checkbox', {
+          name: 'account_details_field_confirm_send',
+        }),
+      );
+      await sentBody();
+      await waitFor(() => expect(mocks.addError).toHaveBeenCalledTimes(1));
+      expect(screen.queryByText(WRONG_DIGIT)).toBeNull();
     });
   });
 });

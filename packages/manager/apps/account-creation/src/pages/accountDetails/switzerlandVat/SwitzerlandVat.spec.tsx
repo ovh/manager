@@ -144,4 +144,18 @@ describe('SwitzerlandVat', () => {
     ).toBeNull();
     expect(screen.getByRole('radio', { name: OPTIONS[1] })).toBeEnabled();
   });
+
+  it('should_show_the_refusal_above_the_choice_when_it_names_no_field', () => {
+    render(<Harness refusal="Account refused" />);
+    const message = screen.getByText('Account refused');
+    const group = screen.getByRole('radiogroup');
+    expect(message.compareDocumentPosition(group)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
+  it('should_show_the_uid_error_under_the_uid_when_one_is_given', () => {
+    render(<Harness uidError="Reason of the refusal" />);
+    expect(screen.getByText('Reason of the refusal')).toBeVisible();
+  });
 });

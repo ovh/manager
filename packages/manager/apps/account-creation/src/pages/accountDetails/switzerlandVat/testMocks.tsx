@@ -56,6 +56,7 @@ export const odsComponentsMock = {
   OdsButton: (props: any) => (
     <button
       type={props.type}
+      onClick={props.onClick}
       disabled={props.isDisabled || props.isLoading}
       data-testid={props['data-testid']}
     >
