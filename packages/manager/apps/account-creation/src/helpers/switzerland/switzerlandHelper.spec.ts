@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  groupUidIssue,
+  isRuleValueInvalid,
   isScope,
   isSwitzerland,
+  isUidMandatory,
   normalizeUid,
+  uidIssue,
+  uidRefusal,
   vatFor,
 } from './switzerlandHelper';
 
@@ -64,8 +69,124 @@ describe('switzerland normalizeUid', () => {
     expect(normalizeUid('CHE 123 456 788')).toBe('CHE123456788');
   });
 
+  it.each([
+    'CHE-999.999.996 HR/MWST',
+    'CHE-999.999.996 MWST',
+    'CHE-999.999.996 TVA',
+    'CHE999.999.996IVA',
+    'che-999.999.996 rc/tva',
+  ])('should_drop_the_supplement_when_%s_is_pasted', (pasted) => {
+    expect(normalizeUid(pasted)).toBe('CHE999999996');
+  });
+
+  it('should_keep_an_adm_number_as_a_number_when_normalised', () => {
+    expect(normalizeUid('adm-100.112.220')).toBe('ADM100112220');
+  });
+
   it('should_return_empty_when_nothing_is_typed', () => {
     expect(normalizeUid(undefined)).toBe('');
     expect(normalizeUid('  ')).toBe('');
+  });
+
+  it('should_not_check_the_check_digit_when_normalising', () => {
+    expect(normalizeUid('CHE123456789')).toBe('CHE123456789');
+  });
+});
+
+describe('switzerland uid mandatory', () => {
+  it('should_follow_the_rule_when_option_1', () => {
+    expect(isUidMandatory({ mandatory: true }, 1)).toBe(true);
+    expect(isUidMandatory({ mandatory: false }, 1)).toBe(false);
+    expect(isUidMandatory({ mandatory: false }, null)).toBe(false);
+  });
+
+  it('should_be_mandatory_when_option_2_or_3_even_if_the_rule_says_optional', () => {
+    expect(isUidMandatory({ mandatory: false }, 2)).toBe(true);
+    expect(isUidMandatory({ mandatory: false }, 3)).toBe(true);
+  });
+
+  it('should_report_required_when_uid_empty_and_rule_mandatory', () => {
+    expect(uidIssue({ mandatory: true }, 1, '')).toBe('required');
+  });
+
+  it('should_report_required_to_be_registered_when_optional_rule_but_option_2_or_3', () => {
+    expect(uidIssue({ mandatory: false }, 2, '')).toBe(
+      'requiredToBeRegistered',
+    );
+    expect(uidIssue({ mandatory: false }, 3, ' ')).toBe(
+      'requiredToBeRegistered',
+    );
+  });
+
+  it('should_report_nothing_when_non_profit_option_1_uid_empty', () => {
+    expect(uidIssue({ mandatory: false }, 1, '')).toBeNull();
+  });
+
+  it('should_report_nothing_when_uid_is_given', () => {
+    expect(uidIssue({ mandatory: true }, 2, 'CHE123456788')).toBeNull();
+  });
+});
+
+describe('switzerland groupUidIssue', () => {
+  it('should_report_required_when_group_uid_empty', () => {
+    expect(groupUidIssue('CHE123456788', '')).toBe('required');
+  });
+
+  it('should_report_same_uid_when_group_uid_equals_own_uid_after_normalisation', () => {
+    expect(groupUidIssue('CHE123456788', 'CHE-123.456.788')).toBe('sameUid');
+  });
+
+  it('should_report_nothing_when_group_uid_differs', () => {
+    expect(groupUidIssue('CHE123456788', 'che-100.112.220')).toBeNull();
+  });
+
+  it('should_not_report_same_uid_when_own_uid_empty', () => {
+    expect(groupUidIssue('', 'CHE100112220')).toBeNull();
+  });
+});
+
+describe('switzerland uidRefusal', () => {
+  it.each(['corporation', 'association'])(
+    'should_name_an_adm_number_when_a_refused_value_is_one_in_a_%s',
+    (legalform) => {
+      expect(uidRefusal('ADM100112220', legalform)).toBe('admNumber');
+      expect(uidRefusal(' adm-100.112.220', legalform)).toBe('admNumber');
+    },
+  );
+
+  it('should_name_the_format_when_the_category_is_a_public_administration', () => {
+    expect(uidRefusal('ADM12', 'administration')).toBe('format');
+  });
+
+  it('should_name_the_format_when_the_category_is_unknown', () => {
+    expect(uidRefusal('ADM100112220', undefined)).toBe('format');
+    expect(uidRefusal('ADM100112220', 'individual')).toBe('format');
+  });
+
+  it('should_name_the_format_when_the_refused_value_is_not_an_adm_number', () => {
+    expect(uidRefusal('CHE12345678', 'corporation')).toBe('format');
+    expect(uidRefusal('123456788', 'association')).toBe('format');
+  });
+});
+
+describe('switzerland isRuleValueInvalid', () => {
+  const rule = { mandatory: false, regularExpression: '^CHE[0-9]{9}$' };
+
+  it('should_refuse_a_value_when_it_does_not_match_the_format', () => {
+    expect(isRuleValueInvalid('CHE12345678', rule)).toBe(true);
+    expect(isRuleValueInvalid('CHE123456788', rule)).toBe(false);
+  });
+
+  it('should_follow_mandatory_when_the_value_is_empty', () => {
+    expect(isRuleValueInvalid('', { ...rule, mandatory: true })).toBe(true);
+    expect(isRuleValueInvalid('', rule)).toBe(false);
+  });
+
+  it('should_accept_the_value_when_the_rule_has_no_format_or_a_malformed_one', () => {
+    expect(isRuleValueInvalid('x', { mandatory: false })).toBe(false);
+    expect(
+      isRuleValueInvalid('x', { mandatory: false, regularExpression: '(' }),
+    ).toBe(false);
+    expect(isRuleValueInvalid('x', undefined)).toBe(false);
   });
 });

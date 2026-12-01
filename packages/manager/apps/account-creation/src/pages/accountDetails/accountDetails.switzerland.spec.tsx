@@ -362,4 +362,203 @@ describe('AccountDetailsPage: Swiss head office', () => {
       expect(putMe).toHaveBeenCalledTimes(1);
     });
   });
+  describe('enter the UID', () => {
+    const leave = (name: string) => fireEvent.blur(textbox(name));
+
+    it('should_show_the_normalised_uid_when_the_customer_leaves_the_field', async () => {
+      await openPage('corporation');
+      type(UID, ' che-123.456.788 ');
+      leave(UID);
+      expect(textbox(UID)).toHaveValue('CHE123456788');
+      expect(screen.queryByText(/account_details_ch_error_uid/)).toBeNull();
+    });
+
+    it('should_drop_the_pasted_supplement_when_the_customer_leaves_the_field', async () => {
+      await openPage('corporation');
+      type(UID, 'CHE-999.999.996 HR/MWST');
+      leave(UID);
+      expect(textbox(UID)).toHaveValue('CHE999999996');
+    });
+
+    it.each([
+      // category, option, typed uid, typed group, nin sent, vat sent
+      ['corporation', 1, 'CHE-123.456.788', '', 'CHE123456788', ''],
+      ['corporation', 2, 'CHE123456788', '', 'CHE123456788', 'CHE123456788'],
+      [
+        'corporation',
+        3,
+        'CHE123456788',
+        'che-100.112.220',
+        'CHE123456788',
+        'CHE100112220',
+      ],
+      ['association', 2, 'CHE106470439', '', 'CHE106470439', 'CHE106470439'],
+      [
+        'association',
+        3,
+        'CHE106470439',
+        'CHE100000070',
+        'CHE106470439',
+        'CHE100000070',
+      ],
+      ['administration', 1, 'ADM100112220', '', 'ADM100112220', ''],
+      ['administration', 2, 'CHE106470439', '', 'CHE106470439', 'CHE106470439'],
+      [
+        'administration',
+        3,
+        'ADM100112220',
+        'CHE100000070',
+        'ADM100112220',
+        'CHE100000070',
+      ],
+    ])(
+      'should_send_the_normalised_values_when_%s_chooses_option_%i_with_uid_%s_and_group_%s',
+      async (legalForm, opt, uid, group, nin, vat) => {
+        await openPage(legalForm as string);
+        type(UID, uid as string);
+        await choose(opt as 1 | 2 | 3);
+        if (group) type(GROUP, group as string);
+        const body = await sentBody();
+        expect(body).toEqual(
+          expect.objectContaining({ nationalIdentificationNumber: nin, vat }),
+        );
+      },
+    );
+
+    it('should_refuse_the_uid_and_block_the_creation_when_the_format_is_refused', async () => {
+      await openPage('corporation');
+      type(UID, 'CHE12345678');
+      leave(UID);
+      await choose(1);
+      expect(
+        screen.getByText('account_details_ch_error_uid_format'),
+      ).toBeInTheDocument();
+      expect(confirmButton()).toBeDisabled();
+      type(UID, 'CHE123456788');
+      await waitFor(() => expect(confirmButton()).toBeEnabled());
+      expect(
+        screen.queryByText('account_details_ch_error_uid_format'),
+      ).toBeNull();
+    });
+
+    it.each(['corporation', 'association'])(
+      'should_name_an_adm_number_when_a_%s_enters_one',
+      async (legalForm) => {
+        await openPage(legalForm);
+        type(UID, 'ADM100112220');
+        leave(UID);
+        expect(
+          screen.getByText('account_details_ch_error_uid_adm_number'),
+        ).toBeInTheDocument();
+        expect(confirmButton()).toBeDisabled();
+      },
+    );
+
+    it('should_accept_an_adm_number_when_the_category_is_a_public_administration', async () => {
+      await openPage('administration');
+      type(UID, 'ADM100112220');
+      leave(UID);
+      expect(screen.queryByText(/account_details_ch_error_uid/)).toBeNull();
+    });
+
+    it('should_not_check_the_check_digit_when_the_format_is_accepted', async () => {
+      await openPage('corporation');
+      type(UID, 'CHE123456789');
+      leave(UID);
+      await choose(1);
+      expect(screen.queryByText(/account_details_ch_error_uid/)).toBeNull();
+      expect((await sentBody()).nationalIdentificationNumber).toBe(
+        'CHE123456789',
+      );
+    });
+
+    it('should_ask_the_uid_when_it_is_mandatory_and_left_empty', async () => {
+      await openPage('corporation');
+      leave(UID);
+      expect(
+        screen.getByText('account_details_ch_error_uid_required'),
+      ).toBeInTheDocument();
+      await choose(1);
+      expect(confirmButton()).toBeDisabled();
+    });
+
+    it('should_send_no_uid_when_a_non_profit_leaves_it_empty_in_option_1', async () => {
+      await openPage('association');
+      leave(UID);
+      await choose(1);
+      expect(screen.queryByText(/account_details_ch_error_uid/)).toBeNull();
+      await waitFor(() => expect(confirmButton()).toBeEnabled());
+    });
+
+    it('should_ask_the_uid_to_be_registered_when_a_non_profit_chooses_option_2_without_one', async () => {
+      await openPage('association');
+      await choose(2);
+      expect(
+        screen.getByText(
+          'account_details_ch_error_uid_required_to_be_registered',
+        ),
+      ).toBeInTheDocument();
+      expect(confirmButton()).toBeDisabled();
+      await choose(1);
+      expect(screen.queryByText(/account_details_ch_error_uid/)).toBeNull();
+      await waitFor(() => expect(confirmButton()).toBeEnabled());
+    });
+
+    it('should_ask_the_uid_to_be_registered_when_a_non_profit_chooses_option_3_without_one', async () => {
+      await openPage('association');
+      await choose(3);
+      type(GROUP, 'CHE100112220');
+      expect(
+        screen.getByText(
+          'account_details_ch_error_uid_required_to_be_registered',
+        ),
+      ).toBeInTheDocument();
+      expect(confirmButton()).toBeDisabled();
+    });
+
+    it('should_show_the_group_uid_normalised_when_the_customer_leaves_the_field', async () => {
+      await openPage('corporation');
+      type(UID, 'CHE123456788');
+      await choose(3);
+      type(GROUP, ' che-100.112.220 ');
+      leave(GROUP);
+      expect(textbox(GROUP)).toHaveValue('CHE100112220');
+    });
+
+    it('should_refuse_the_group_uid_when_it_equals_the_own_uid', async () => {
+      await openPage('corporation');
+      type(UID, 'CHE123456788');
+      await choose(3);
+      type(GROUP, 'CHE-123.456.788');
+      leave(GROUP);
+      expect(
+        screen.getByText('account_details_ch_error_group_same_uid'),
+      ).toBeInTheDocument();
+      expect(confirmButton()).toBeDisabled();
+      expect(putMe).not.toHaveBeenCalled();
+    });
+
+    it('should_refuse_the_group_uid_when_the_vat_rule_refuses_its_format', async () => {
+      await openPage('corporation');
+      type(UID, 'CHE123456788');
+      await choose(3);
+      type(GROUP, 'ADM100112220');
+      leave(GROUP);
+      expect(
+        screen.getByText('account_details_ch_error_group_format'),
+      ).toBeInTheDocument();
+      expect(confirmButton()).toBeDisabled();
+    });
+
+    it('should_ask_the_group_uid_when_it_is_left_empty', async () => {
+      await openPage('corporation');
+      type(UID, 'CHE123456788');
+      await choose(3);
+      leave(GROUP);
+      expect(
+        screen.getByText('account_details_ch_error_group_required'),
+      ).toBeInTheDocument();
+      expect(confirmButton()).toBeDisabled();
+    });
+  });
 });

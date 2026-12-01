@@ -1,3 +1,5 @@
+import { Rule } from '@/types/rule';
+
 /*
  * Switzerland: only what `POST /newAccount/rules` cannot say. Which fields a
  * category shows, their formats and whether they are mandatory stay the
@@ -33,12 +35,18 @@ export const isScope = (
  */
 export type VatChoice = 1 | 2 | 3;
 
+// Billing adds the supplement when printing: the customer never types it.
+const SUPPLEMENT = /MWST|TVA|IVA|HR\/|RC\//g;
+
 /**
- * A UID as it is sent: trimmed, upper case, no spaces, dots or dash. The
- * check digit is the back end's.
+ * A UID as it is sent: trimmed, upper case, no spaces, dots or dash, and no
+ * pasted supplement. The check digit is the back end's.
  */
 export const normalizeUid = (value?: string | null): string =>
-  (value ?? '').toUpperCase().replace(/[\s.-]/g, '');
+  (value ?? '')
+    .toUpperCase()
+    .replace(SUPPLEMENT, '')
+    .replace(/[\s.-]/g, '');
 
 /**
  * The `vat` sent for a choice: nothing, a copy of the UID, or the group UID.
@@ -52,4 +60,71 @@ export const vatFor = (
   if (choice === 2) return normalizeUid(nin);
   if (choice === 3) return normalizeUid(groupUid);
   return '';
+};
+
+/** The UID is mandatory by its rule, and always once registered (option 2 or 3). */
+export const isUidMandatory = (
+  rule: Pick<Rule, 'mandatory'> | undefined,
+  choice: VatChoice | null,
+): boolean => choice === 2 || choice === 3 || rule?.mandatory === true;
+
+/**
+ * Why an empty UID is refused: the rule asks it, or the choice does (an
+ * optional UID becomes mandatory once registered). `null` when allowed.
+ */
+export const uidIssue = (
+  rule: Pick<Rule, 'mandatory'> | undefined,
+  choice: VatChoice | null,
+  uid: string | null | undefined,
+): 'required' | 'requiredToBeRegistered' | null => {
+  if (normalizeUid(uid)) return null;
+  if (rule?.mandatory) return 'required';
+  return choice === 2 || choice === 3 ? 'requiredToBeRegistered' : null;
+};
+
+/**
+ * What the format rule cannot say about the group UID of option 3: it is
+ * given, and it is not the own UID (that is option 2).
+ */
+export const groupUidIssue = (
+  nin: string | null | undefined,
+  groupUid: string | null | undefined,
+): 'required' | 'sameUid' | null => {
+  const group = normalizeUid(groupUid);
+  if (!group) return 'required';
+  return group === normalizeUid(nin) ? 'sameUid' : null;
+};
+
+/**
+ * The wording of a UID the rules refused. The ADM reason is only said for a
+ * Company or a Non-profit, where an ADM number is a known mistake; anywhere
+ * else the format reason is. Never a decision: the rules refused the value.
+ */
+export const uidRefusal = (
+  value: string | null | undefined,
+  legalform: string | null | undefined,
+): 'admNumber' | 'format' =>
+  (legalform === 'corporation' || legalform === 'association') &&
+  normalizeUid(value).startsWith('ADM')
+    ? 'admNumber'
+    : 'format';
+
+/**
+ * Whether a rule refuses a value: empty and mandatory, or a format mismatch.
+ * A malformed format refuses nothing (the back end has the last word).
+ */
+export const isRuleValueInvalid = (
+  value: string | null | undefined,
+  rule:
+    | (Pick<Rule, 'mandatory'> & Partial<Pick<Rule, 'regularExpression'>>)
+    | undefined,
+): boolean => {
+  const text = value ?? '';
+  if (!text) return rule?.mandatory === true;
+  if (!rule?.regularExpression) return false;
+  try {
+    return !new RegExp(rule.regularExpression).test(text);
+  } catch {
+    return false;
+  }
 };
