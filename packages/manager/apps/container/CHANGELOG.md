@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.210.0](https://github.com/ovh/manager/compare/@ovh-ux/manager-container-app@0.209.0...@ovh-ux/manager-container-app@0.210.0) (2026-12-01)
+
+
+### Features
+
+* **container:** redirect v6 support links to Console v8 support page ([9225282](https://github.com/ovh/manager/commit/92252829e47fcaf56ef3dfc20cb44cb7badf1092)), closes [#MANAGER-23304](https://github.com/ovh/manager/issues/MANAGER-23304)
+
+
+
+
+
 # [0.209.0](https://github.com/ovh/manager/compare/@ovh-ux/manager-container-app@0.208.1...@ovh-ux/manager-container-app@0.209.0) (2026-11-27)
 
 

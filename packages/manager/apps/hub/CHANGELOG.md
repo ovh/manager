@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.33.0](https://github.com/ovh/manager/compare/@ovh-ux/manager-hub-app@0.32.1...@ovh-ux/manager-hub-app@0.33.0) (2026-12-01)
+
+
+### Features
+
+* **hub:** redirect support tickets "see all" to Console v8 support page ([a34bae0](https://github.com/ovh/manager/commit/a34bae01df11d22e6a0186b9bc4079d83cba9a3b)), closes [#MANAGER-23304](https://github.com/ovh/manager/issues/MANAGER-23304)
+
+
+
+
+
 ## [0.32.1](https://github.com/ovh/manager/compare/@ovh-ux/manager-hub-app@0.32.0...@ovh-ux/manager-hub-app@0.32.1) (2026-10-19)
 
 **Note:** Version bump only for package @ovh-ux/manager-hub-app
