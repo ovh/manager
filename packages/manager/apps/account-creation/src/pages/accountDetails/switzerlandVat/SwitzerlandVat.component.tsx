@@ -1,0 +1,153 @@
+import { useTranslation } from 'react-i18next';
+import {
+  OdsFormField,
+  OdsInput,
+  OdsText,
+} from '@ovhcloud/ods-components/react';
+import {
+  Radio,
+  RadioControl,
+  RadioGroup,
+  RadioLabel,
+} from '@ovhcloud/ods-react';
+import { VatChoice } from '@/helpers/switzerland/switzerlandHelper';
+
+const OPTIONS: readonly VatChoice[] = [1, 2, 3];
+
+const ERROR_CLASS = 'text-critical leading-[0.8]';
+
+type SwitzerlandVatProps = {
+  uid: string;
+  uidMandatory: boolean;
+  /** Why the UID is refused, already worded. */
+  uidError?: string;
+  onUid: (value: string) => void;
+  onUidBlur: () => void;
+  choice: VatChoice | null;
+  onChoice: (choice: VatChoice) => void;
+  groupUid: string;
+  groupUidError?: string;
+  onGroupUid: (value: string) => void;
+  onGroupUidBlur: () => void;
+};
+
+/**
+ * The Swiss identifiers of a business account: the UID, the VAT choice (three
+ * options) and, for the third, the group UID. It renders and reports; the
+ * rules of the choice are in `switzerlandHelper`.
+ */
+export default function SwitzerlandVat({
+  uid,
+  uidMandatory,
+  uidError,
+  onUid,
+  onUidBlur,
+  choice,
+  onChoice,
+  groupUid,
+  groupUidError,
+  onGroupUid,
+  onGroupUidBlur,
+}: SwitzerlandVatProps) {
+  const { t } = useTranslation('account-details');
+  const legendId = 'chVatChoiceLegend';
+  const requiredId = 'chVatChoiceRequired';
+
+  return (
+    <>
+      <OdsFormField>
+        <label
+          htmlFor="nationalIdentificationNumber"
+          slot="label"
+          aria-label={t('account_details_ch_uid_label')}
+        >
+          <OdsText preset="caption">
+            {t('account_details_ch_uid_label')}
+            {uidMandatory && ' *'}
+          </OdsText>
+        </label>
+        <OdsInput
+          name="nationalIdentificationNumber"
+          id="nationalIdentificationNumber"
+          value={uid}
+          hasError={!!uidError}
+          onOdsChange={(event) => onUid(String(event.detail?.value ?? ''))}
+          onOdsBlur={onUidBlur}
+        />
+        {uidError ? (
+          <OdsText className={ERROR_CLASS} preset="caption">
+            {uidError}
+          </OdsText>
+        ) : (
+          <OdsText preset="caption">{t('account_details_ch_uid_hint')}</OdsText>
+        )}
+      </OdsFormField>
+      <div className="flex flex-col gap-2">
+        <OdsText id={legendId} preset="caption">
+          {t('account_details_ch_vat_choice_legend')}
+          <span aria-hidden="true"> *</span>
+        </OdsText>
+        <RadioGroup
+          aria-labelledby={legendId}
+          aria-invalid={choice === null ? true : undefined}
+          aria-describedby={choice === null ? requiredId : undefined}
+          value={choice ? String(choice) : ''}
+          onValueChange={({ value }) => {
+            if (value) onChoice(Number(value) as VatChoice);
+          }}
+        >
+          {OPTIONS.map((option) => (
+            <Radio
+              key={option}
+              value={String(option)}
+              invalid={choice === null}
+            >
+              <RadioControl />
+              <RadioLabel>
+                {t(`account_details_ch_vat_choice_option_${option}`)}
+              </RadioLabel>
+            </Radio>
+          ))}
+        </RadioGroup>
+        {choice === null && (
+          <OdsText id={requiredId} className={ERROR_CLASS} preset="caption">
+            {t('account_details_ch_vat_choice_required')}
+          </OdsText>
+        )}
+      </div>
+      {choice === 3 && (
+        <OdsFormField>
+          <label
+            htmlFor="chGroupUid"
+            slot="label"
+            aria-label={t('account_details_ch_group_uid_label')}
+          >
+            <OdsText preset="caption">
+              {t('account_details_ch_group_uid_label')}
+              {' *'}
+            </OdsText>
+          </label>
+          <OdsInput
+            name="chGroupUid"
+            id="chGroupUid"
+            value={groupUid}
+            hasError={!!groupUidError}
+            onOdsChange={(event) =>
+              onGroupUid(String(event.detail?.value ?? ''))
+            }
+            onOdsBlur={onGroupUidBlur}
+          />
+          {groupUidError ? (
+            <OdsText className={ERROR_CLASS} preset="caption">
+              {groupUidError}
+            </OdsText>
+          ) : (
+            <OdsText preset="caption">
+              {t('account_details_ch_group_uid_hint')}
+            </OdsText>
+          )}
+        </OdsFormField>
+      )}
+    </>
+  );
+}

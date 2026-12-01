@@ -94,6 +94,9 @@ import {
 import ExitGuard from '@/components/exitGuard/ExitGuard.component';
 import InvalidationRedirectGuard from '@/components/invalidationRedirectGuard/InvalidationRedirectGuard.component';
 import * as germany from '@/helpers/germany/germanyHelper';
+import { useSwitzerlandVat } from './switzerlandVat/useSwitzerlandVat';
+import { switzerlandSchemaFields } from './switzerlandVat/switzerlandSchema';
+import SwitzerlandVat from './switzerlandVat/SwitzerlandVat.component';
 import { useGermanRegisterCourts } from '@/data/hooks/useGermanRegisterCourts';
 import VatSelect from './vatSelect/VatSelect.component';
 import TurkeyIdentifierFields from './turkeyIdentifiers/TurkeyIdentifierFields.component';
@@ -172,6 +175,7 @@ function AccountDetailsForm({
       // requiredness is enforced by isEinvoicingSelectionMissing, not the schema
       einvoicingBillingAddress: z.string().optional(),
       ...turkeySchemaFields(rules, { country: formCountry, legalForm }),
+      ...switzerlandSchemaFields(rules, { country: formCountry, legalForm }),
     });
   }, [rules, noVat, formCountry, legalForm]);
 
@@ -307,6 +311,17 @@ function AccountDetailsForm({
     : null;
   const vatValue = watch('vat');
   const ninValue = watch('nationalIdentificationNumber');
+  const swiss = useSwitzerlandVat({
+    country,
+    legalForm,
+    rules,
+    uid: String(ninValue ?? ''),
+    setUid: (value) =>
+      setValue('nationalIdentificationNumber', value, {
+        shouldDirty: true,
+        shouldValidate: true,
+      }),
+  });
   /** Spec §3: a USt-IdNr., or the « no USt-IdNr. » box ticked. */
   const germanVatMissing =
     germanScope &&
@@ -531,7 +546,7 @@ function AccountDetailsForm({
       ...(germany.isGermany(country)
         ? germany.droppedIdentifiers(rules, currentUser)
         : {}),
-      ...formData,
+      ...(swiss.shown ? swiss.withIdentifiers(formData) : formData),
       // Spec §3: the box ticked, the VAT (out of the schema) is sent empty.
       ...(germanScope && noVat && { vat: '' }),
     } as unknown) as FormData);
@@ -723,6 +738,7 @@ function AccountDetailsForm({
             !separateSIRENAndSIRET &&
             !turkishCompany &&
             !germanScope &&
+            !swiss.scope &&
             ninField}
           {rules?.sex?.mandatory && (
             <Controller
@@ -1017,6 +1033,7 @@ function AccountDetailsForm({
                 )}
               </>
             )}
+            {swiss.shown && <SwitzerlandVat {...swiss.block} />}
             {rules?.companyNationalIdentificationNumber &&
               !turkishCompany &&
               !germanScope && (
@@ -1136,6 +1153,7 @@ function AccountDetailsForm({
             {!showEinvoicingSection &&
               !turkishCompany &&
               !germanScope &&
+              !swiss.scope &&
               vatField}
             {rules?.purposeOfPurchase && (
               <Controller
@@ -1673,7 +1691,8 @@ function AccountDetailsForm({
             !isValid ||
             !isDirty ||
             isEinvoicingSelectionMissing ||
-            germanSaveBlocked
+            germanSaveBlocked ||
+            swiss.saveBlocked
           }
           color={ODS_BUTTON_COLOR.primary}
           variant={ODS_BUTTON_VARIANT.default}
