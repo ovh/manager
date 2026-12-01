@@ -1,0 +1,115 @@
+import { useState } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import SwitzerlandVat from './SwitzerlandVat.component';
+import { VatChoice } from '@/helpers/switzerland/switzerlandHelper';
+
+vi.mock('@ovhcloud/ods-components/react', async () => {
+  const { odsComponentsMock } = await import('./testMocks');
+  return odsComponentsMock;
+});
+
+type Props = Partial<React.ComponentProps<typeof SwitzerlandVat>>;
+
+/** The block with a choice kept by the caller, as the page does. */
+function Harness({
+  initial = null,
+  ...props
+}: Props & { initial?: VatChoice | null }) {
+  const [choice, setChoice] = useState<VatChoice | null>(initial);
+  const [groupUid, setGroupUid] = useState('');
+  return (
+    <SwitzerlandVat
+      uid=""
+      uidMandatory
+      onUid={vi.fn()}
+      onUidBlur={vi.fn()}
+      choice={choice}
+      onChoice={setChoice}
+      groupUid={groupUid}
+      onGroupUid={setGroupUid}
+      onGroupUidBlur={vi.fn()}
+      {...props}
+    />
+  );
+}
+
+/** The radio group reports a click on the next tick. */
+const choose = async (option: string) => {
+  fireEvent.click(screen.getByRole('radio', { name: option }));
+  await waitFor(() =>
+    expect(screen.getByRole('radio', { name: option })).toBeChecked(),
+  );
+};
+
+const OPTIONS = [
+  'account_details_ch_vat_choice_option_1',
+  'account_details_ch_vat_choice_option_2',
+  'account_details_ch_vat_choice_option_3',
+];
+const GROUP = { name: 'account_details_ch_group_uid_label' };
+
+describe('SwitzerlandVat', () => {
+  it('should_offer_three_options_and_select_none_when_no_choice_is_made', () => {
+    render(<Harness />);
+    expect(
+      screen.getByRole('radiogroup', {
+        name: 'account_details_ch_vat_choice_legend',
+      }),
+    ).toBeInTheDocument();
+    OPTIONS.forEach((name) => {
+      expect(screen.getByRole('radio', { name })).not.toBeChecked();
+    });
+  });
+
+  it('should_link_the_required_message_to_the_group_when_no_choice_is_made', () => {
+    render(<Harness />);
+    const group = screen.getByRole('radiogroup');
+    const message = screen.getByText('account_details_ch_vat_choice_required');
+    expect(group).toHaveAttribute('aria-invalid', 'true');
+    expect(group.getAttribute('aria-describedby')).toBe(message.id);
+  });
+
+  it('should_hide_the_required_message_when_an_option_is_chosen', async () => {
+    render(<Harness />);
+    await choose(OPTIONS[0]);
+    expect(
+      screen.queryByText('account_details_ch_vat_choice_required'),
+    ).toBeNull();
+    expect(screen.getByRole('radiogroup')).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('should_report_the_option_when_the_customer_selects_it', async () => {
+    const onChoice = vi.fn();
+    render(<Harness onChoice={onChoice} />);
+    fireEvent.click(screen.getByRole('radio', { name: OPTIONS[1] }));
+    await waitFor(() => expect(onChoice).toHaveBeenCalledWith(2));
+  });
+
+  it('should_show_the_group_uid_only_when_option_3_is_chosen', async () => {
+    render(<Harness />);
+    expect(screen.queryByRole('textbox', GROUP)).toBeNull();
+    await choose(OPTIONS[1]);
+    expect(screen.queryByRole('textbox', GROUP)).toBeNull();
+    await choose(OPTIONS[2]);
+    expect(screen.getByRole('textbox', GROUP)).toBeInTheDocument();
+  });
+
+  it('should_keep_the_group_uid_when_the_customer_switches_option', async () => {
+    render(<Harness />);
+    await choose(OPTIONS[2]);
+    fireEvent.change(screen.getByRole('textbox', GROUP), {
+      target: { value: 'CHE100112220' },
+    });
+    await choose(OPTIONS[1]);
+    await choose(OPTIONS[2]);
+    expect(screen.getByRole('textbox', GROUP)).toHaveValue('CHE100112220');
+  });
+
+  it('should_show_the_uid_field_when_the_block_is_displayed', () => {
+    render(<Harness />);
+    expect(
+      screen.getByRole('textbox', { name: 'account_details_ch_uid_label' }),
+    ).toBeInTheDocument();
+  });
+});
