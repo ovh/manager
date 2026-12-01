@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   groupUidIssue,
+  droppedIdentifiers,
   isOption2Restricted,
+  refusedField,
   isRuleValueInvalid,
   isScope,
   isSwitzerland,
@@ -233,5 +235,51 @@ describe('switzerland isOption2Restricted', () => {
         'ADM100112220',
       ),
     ).toBe(false);
+  });
+});
+
+describe('switzerland refusedField', () => {
+  it('should_find_the_uid_when_the_refusal_names_nationalIdentificationNumber', () => {
+    expect(
+      refusedField('Invalid nationalIdentificationNumber: check digit'),
+    ).toBe('nin');
+  });
+
+  it('should_find_the_vat_when_the_refusal_names_vat', () => {
+    expect(refusedField('Invalid value for field "vat"')).toBe('vat');
+  });
+
+  it('should_find_nothing_when_the_refusal_names_no_field', () => {
+    expect(refusedField('Bad request')).toBeNull();
+    expect(refusedField(undefined)).toBeNull();
+  });
+});
+
+describe('switzerland droppedIdentifiers', () => {
+  const rule = { mandatory: false };
+
+  it('should_send_empty_the_uid_and_the_vat_when_the_new_rules_describe_neither_and_the_account_holds_them', () => {
+    expect(
+      droppedIdentifiers(
+        {},
+        { nationalIdentificationNumber: 'CHE123456788', vat: 'CHE123456788' },
+      ),
+    ).toEqual({ nationalIdentificationNumber: '', vat: '' });
+  });
+
+  it('should_keep_what_the_new_rules_still_describe', () => {
+    expect(
+      droppedIdentifiers(
+        { nationalIdentificationNumber: rule },
+        { nationalIdentificationNumber: 'CHE123456788', vat: 'CHE123456788' },
+      ),
+    ).toEqual({ vat: '' });
+  });
+
+  it('should_drop_nothing_when_the_account_holds_nothing', () => {
+    expect(
+      droppedIdentifiers({}, { nationalIdentificationNumber: null, vat: '' }),
+    ).toEqual({});
+    expect(droppedIdentifiers({}, null)).toEqual({});
   });
 });

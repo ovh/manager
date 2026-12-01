@@ -94,9 +94,11 @@ import {
 import ExitGuard from '@/components/exitGuard/ExitGuard.component';
 import InvalidationRedirectGuard from '@/components/invalidationRedirectGuard/InvalidationRedirectGuard.component';
 import * as germany from '@/helpers/germany/germanyHelper';
+import { isSwitzerland } from '@/helpers/switzerland/switzerlandHelper';
 import { useSwitzerlandVat } from './switzerlandVat/useSwitzerlandVat';
 import { switzerlandSchemaFields } from './switzerlandVat/switzerlandSchema';
 import SwitzerlandVat from './switzerlandVat/SwitzerlandVat.component';
+import SwitzerlandRulesError from './switzerlandVat/SwitzerlandRulesError.component';
 import { useGermanRegisterCourts } from '@/data/hooks/useGermanRegisterCourts';
 import VatSelect from './vatSelect/VatSelect.component';
 import TurkeyIdentifierFields from './turkeyIdentifiers/TurkeyIdentifierFields.component';
@@ -110,6 +112,8 @@ type AccountDetailsFormProps = {
   isLoading: boolean;
   currentUser: Partial<User>;
   updateRulesParams: (key: keyof RulesParam, value: string) => void;
+  /** The rules could not be refreshed: nothing can be sent. */
+  isSubmitBlocked?: boolean;
 };
 
 function AccountDetailsForm({
@@ -117,6 +121,7 @@ function AccountDetailsForm({
   isLoading,
   currentUser,
   updateRulesParams,
+  isSubmitBlocked = false,
 }: AccountDetailsFormProps) {
   const { t, i18n } = useTranslation([
     'account-details',
@@ -316,6 +321,7 @@ function AccountDetailsForm({
     legalForm,
     rules,
     uid: String(ninValue ?? ''),
+    current: currentUser,
     setUid: (value) =>
       setValue('nationalIdentificationNumber', value, {
         shouldDirty: true,
@@ -518,6 +524,8 @@ function AccountDetailsForm({
         return;
       }
       trackError(error.message);
+      // A Swiss account shows the reason of the refusal in the form.
+      if (swiss.showRefusal(error)) return;
       addError(
         <OdsText preset={ODS_TEXT_PRESET.paragraph}>
           {t('account_details_error_message')}
@@ -546,6 +554,7 @@ function AccountDetailsForm({
       ...(germany.isGermany(country)
         ? germany.droppedIdentifiers(rules, currentUser)
         : {}),
+      ...swiss.dropped,
       ...(swiss.shown ? swiss.withIdentifiers(formData) : formData),
       // Spec §3: the box ticked, the VAT (out of the schema) is sent empty.
       ...(germanScope && noVat && { vat: '' }),
@@ -1692,7 +1701,8 @@ function AccountDetailsForm({
             !isDirty ||
             isEinvoicingSelectionMissing ||
             germanSaveBlocked ||
-            swiss.saveBlocked
+            swiss.saveBlocked ||
+            isSubmitBlocked
           }
           color={ODS_BUTTON_COLOR.primary}
           variant={ODS_BUTTON_VARIANT.default}
@@ -1781,6 +1791,10 @@ export default function AccountDetailsPage() {
     }
   }, [error]);
 
+  // A Swiss account is told when its rules cannot be read, and can retry;
+  // every other country keeps the skeleton.
+  const swissRulesFailed = isSwitzerland(country) && !!error;
+
   const formSkeleton = (
     <div className="flex flex-col gap-8">
       <FormGroupSkeleton />
@@ -1820,10 +1834,14 @@ export default function AccountDetailsPage() {
           <OdsText preset={ODS_TEXT_PRESET.paragraph} className="mb-6">
             {t('account_details_info_message')}
           </OdsText>
+          {swissRulesFailed && (
+            <SwitzerlandRulesError onRetry={() => refetchRules()} />
+          )}
           {!rules || isRulesLoading || isCurrentUserLoading ? (
-            formSkeleton
+            !swissRulesFailed && formSkeleton
           ) : (
             <AccountDetailsForm
+              isSubmitBlocked={swissRulesFailed}
               rules={rules}
               isLoading={isRulesLoading || isCurrentUserLoading}
               currentUser={{
