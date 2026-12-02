@@ -156,7 +156,11 @@ export const isOption2Restricted = (
 /** The field a back end refusal names, when its message does. */
 export const refusedField = (message?: string | null): 'nin' | 'vat' | null => {
   const text = message ?? '';
-  if (/nationalIdentificationNumber/.test(text)) return 'nin';
+  if (
+    /nationalIdentificationNumber|national_identification_number/.test(text)
+  ) {
+    return 'nin';
+  }
   return /\bvat\b/i.test(text) ? 'vat' : null;
 };
 
