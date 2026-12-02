@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Rule } from '@/types/rule';
 import {
+  choiceAfterRestriction,
   droppedIdentifiers,
   groupUidIssue,
   isOption2Restricted,
@@ -62,9 +63,9 @@ export function useSwitzerlandVat({
   const shown = scope && !!uidRule;
   const [picked, setChoice] = useState<VatChoice | null>(null);
   // Option 2 copies the UID into `vat`: not offered for a UID the `vat`
-  // format refuses (an ADM number). Option 2 selected then falls to option 1.
+  // format refuses (an ADM number). Option 2 selected is then cleared.
   const option2Restricted = shown && isOption2Restricted(rules, uid);
-  const choice = option2Restricted && picked === 2 ? 1 : picked;
+  const choice = choiceAfterRestriction(picked, option2Restricted);
   useEffect(() => {
     if (choice !== picked) setChoice(choice);
   }, [choice, picked]);

@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   OdsFormField,
@@ -57,6 +58,12 @@ export default function SwitzerlandVat({
   onGroupUidBlur,
 }: SwitzerlandVatProps) {
   const { t } = useTranslation('account-details');
+  // The ods RadioGroup keeps its checked radio when the value is emptied:
+  // remount it when a chosen option is cleared.
+  const previousChoice = useRef(choice);
+  const cleared = useRef(0);
+  if (previousChoice.current !== null && choice === null) cleared.current += 1;
+  previousChoice.current = choice;
   const legendId = 'chVatChoiceLegend';
   const requiredId = 'chVatChoiceRequired';
   const restrictedId = 'chVatChoiceRestricted';
@@ -105,6 +112,7 @@ export default function SwitzerlandVat({
           <span aria-hidden="true"> *</span>
         </OdsText>
         <RadioGroup
+          key={cleared.current}
           aria-labelledby={legendId}
           aria-invalid={choice === null ? true : undefined}
           aria-describedby={describedBy}
