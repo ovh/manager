@@ -246,6 +246,22 @@ describe('switzerland refusedField', () => {
     ).toBe('nin');
   });
 
+  it('should_find_the_uid_when_the_refusal_names_national_identification_number', () => {
+    expect(
+      refusedField('Invalid national_identification_number: check digit'),
+    ).toBe('nin');
+  });
+
+  it('should_keep_the_uid_when_the_refusal_names_both_snake_case_fields', () => {
+    expect(
+      refusedField('vat must differ from national_identification_number'),
+    ).toBe('nin');
+  });
+
+  it('should_not_take_vat_declared_none_for_the_vat', () => {
+    expect(refusedField('Unknown field vat_declared_none')).toBeNull();
+  });
+
   it('should_find_the_vat_when_the_refusal_names_vat', () => {
     expect(refusedField('Invalid value for field "vat"')).toBe('vat');
   });
