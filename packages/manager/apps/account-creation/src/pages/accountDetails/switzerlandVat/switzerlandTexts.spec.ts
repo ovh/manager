@@ -49,4 +49,10 @@ describe('Swiss texts', () => {
       expect(frFR[key]).not.toContain('MWST / TVA / IVA');
     });
   });
+
+  it('should_say_an_adm_number_is_not_a_vat_number_when_option_2_is_restricted', () => {
+    expect(frFR.account_details_ch_vat_choice_restricted).toBe(
+      "Un numéro ADM n'est pas un numéro de TVA.",
+    );
+  });
 });
