@@ -185,3 +185,12 @@ export const droppedIdentifiers = (
       (field) => !rules[field] && storedText(current, field),
     ).map((field) => [field, '']),
   );
+
+/**
+ * A selected option 2 that the UID can no longer back is cleared: the
+ * customer must choose again, and a cleared choice stays cleared.
+ */
+export const choiceAfterRestriction = (
+  choice: VatChoice | null,
+  option2Restricted: boolean,
+): VatChoice | null => (option2Restricted && choice === 2 ? null : choice);

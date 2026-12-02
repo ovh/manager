@@ -602,21 +602,43 @@ describe('AccountDetailsPage: Swiss head office', () => {
       expect(confirmButton()).toBeDisabled();
     });
 
-    it('should_select_option_1_and_send_empty_vat_when_option_2_was_chosen_and_the_uid_becomes_an_adm_number', async () => {
+    it('should_clear_the_choice_and_block_the_creation_when_option_2_was_chosen_and_the_uid_becomes_an_adm_number', async () => {
       await openPage('administration');
       type(UID, 'CHE106470439');
       await choose(2);
       type(UID, 'ADM100112220');
       leave(UID);
-      await waitFor(() => expect(option(1)).toBeChecked());
-      expect(option(2)).toBeDisabled();
-      const body = await sentBody();
-      expect(body).toEqual(
-        expect.objectContaining({
-          nationalIdentificationNumber: 'ADM100112220',
-          vat: '',
-        }),
+      await waitFor(() => expect(option(2)).toBeDisabled());
+      await waitFor(() =>
+        [1, 2, 3].forEach((n) =>
+          expect(option(n as 1 | 2 | 3)).not.toBeChecked(),
+        ),
       );
+      expect(
+        screen.getByText('account_details_ch_vat_choice_required'),
+      ).toBeInTheDocument();
+      expect(confirmButton()).toBeDisabled();
+      expect(putMe).not.toHaveBeenCalled();
+    });
+
+    it('should_keep_a_cleared_choice_cleared_when_the_uid_is_a_che_uid_again', async () => {
+      await openPage('administration');
+      type(UID, 'CHE106470439');
+      await choose(2);
+      type(UID, 'ADM100112220');
+      leave(UID);
+      await waitFor(() => expect(option(2)).toBeDisabled());
+      type(UID, 'CHE106470439');
+      leave(UID);
+      await waitFor(() => expect(option(2)).toBeEnabled());
+      await waitFor(() =>
+        [1, 2, 3].forEach((n) =>
+          expect(option(n as 1 | 2 | 3)).not.toBeChecked(),
+        ),
+      );
+      expect(confirmButton()).toBeDisabled();
+      await choose(1);
+      expect((await sentBody()).vat).toBe('');
     });
 
     it('should_keep_option_3_and_its_group_uid_when_the_uid_becomes_an_adm_number', async () => {

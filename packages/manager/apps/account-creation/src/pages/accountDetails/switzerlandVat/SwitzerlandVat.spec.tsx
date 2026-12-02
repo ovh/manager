@@ -158,4 +158,28 @@ describe('SwitzerlandVat', () => {
     render(<Harness uidError="Reason of the refusal" />);
     expect(screen.getByText('Reason of the refusal')).toBeVisible();
   });
+
+  it('should_show_no_option_selected_when_the_caller_clears_the_choice', async () => {
+    const props = {
+      uid: '',
+      uidMandatory: true,
+      option2Restricted: false,
+      onUid: vi.fn(),
+      onUidBlur: vi.fn(),
+      onChoice: vi.fn(),
+      groupUid: '',
+      onGroupUid: vi.fn(),
+      onGroupUidBlur: vi.fn(),
+    };
+    const { rerender } = render(<SwitzerlandVat {...props} choice={2} />);
+    await waitFor(() =>
+      expect(screen.getByRole('radio', { name: OPTIONS[1] })).toBeChecked(),
+    );
+    rerender(<SwitzerlandVat {...props} choice={null} />);
+    await waitFor(() =>
+      OPTIONS.forEach((name) =>
+        expect(screen.getByRole('radio', { name })).not.toBeChecked(),
+      ),
+    );
+  });
 });
