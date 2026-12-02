@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   groupUidIssue,
+  choiceAfterRestriction,
   droppedIdentifiers,
   isOption2Restricted,
   refusedField,
@@ -281,5 +282,26 @@ describe('switzerland droppedIdentifiers', () => {
       droppedIdentifiers({}, { nationalIdentificationNumber: null, vat: '' }),
     ).toEqual({});
     expect(droppedIdentifiers({}, null)).toEqual({});
+  });
+});
+
+describe('switzerland choiceAfterRestriction', () => {
+  it('should_clear_the_choice_when_option_2_is_selected_and_becomes_restricted', () => {
+    expect(choiceAfterRestriction(2, true)).toBeNull();
+  });
+
+  it('should_keep_option_1_and_option_3_when_option_2_is_restricted', () => {
+    expect(choiceAfterRestriction(1, true)).toBe(1);
+    expect(choiceAfterRestriction(3, true)).toBe(3);
+  });
+
+  it('should_keep_the_choice_when_nothing_is_restricted', () => {
+    expect(choiceAfterRestriction(2, false)).toBe(2);
+    expect(choiceAfterRestriction(null, false)).toBeNull();
+  });
+
+  it('should_keep_a_cleared_choice_cleared_when_the_restriction_is_lifted', () => {
+    expect(choiceAfterRestriction(null, true)).toBeNull();
+    expect(choiceAfterRestriction(null, false)).toBeNull();
   });
 });
