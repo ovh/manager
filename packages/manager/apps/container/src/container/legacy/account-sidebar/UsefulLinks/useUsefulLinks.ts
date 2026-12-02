@@ -27,6 +27,8 @@ const useUsefulLinks = (): UseUsefulLinks => {
 
   const isEUOrCA = ['EU', 'CA'].includes(region);
   const digitalAgentUrl = useDigitalAgentUrl();
+  // Livechat is redirected to the Console v8 support page on EU only
+  const livechatUrl = region === 'EU' ? digitalAgentUrl : undefined;
 
   const getUsefulLinks = (): UsefulLink[] => {
     const trackingPrefix = 'hub::sidebar::useful-links';
@@ -47,14 +49,21 @@ const useUsefulLinks = (): UseUsefulLinks => {
       },
       ...(isLivechatEnabled
         ? [
-            {
-              id: 'chatbot',
-              action: () => {
-                shell.getPlugin('ux').openLiveChat();
-                setChatbotReduced(false);
-              },
-              icon: getOdsIcon(ODS_ICON_NAME.SPEECH_BUBBLE_CONCEPT),
-            },
+            livechatUrl
+              ? {
+                  id: 'chatbot',
+                  external: true,
+                  href: livechatUrl,
+                  icon: getOdsIcon(ODS_ICON_NAME.SPEECH_BUBBLE_CONCEPT),
+                }
+              : {
+                  id: 'chatbot',
+                  action: () => {
+                    shell.getPlugin('ux').openLiveChat();
+                    setChatbotReduced(false);
+                  },
+                  icon: getOdsIcon(ODS_ICON_NAME.SPEECH_BUBBLE_CONCEPT),
+                },
           ]
         : []),
       {
