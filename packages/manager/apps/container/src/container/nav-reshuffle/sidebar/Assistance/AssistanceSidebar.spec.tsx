@@ -67,6 +67,10 @@ const renderAssistanceSidebar = (props: AssistanceProps) => {
 
 const id = 'assistance-sidebar';
 
+const mockOpenLiveChat = () =>
+  (mockShell.shell.getPlugin('ux') as { openLiveChat: () => void })
+    .openLiveChat;
+
 describe('AssistanceSidebar.component', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -136,6 +140,32 @@ describe('AssistanceSidebar.component', () => {
       expect(aiChatbotNode.url).toBeUndefined();
       aiChatbotNode.onClick();
       expect(mockSetAIChatbotOpen).toHaveBeenCalledWith(true);
+    });
+
+    it('should redirect livechat to the Console v8 support page instead of opening the livechat when available on EU', () => {
+      mockUseDigitalAgentUrl.mockReturnValue(digitalAgentUrl);
+      const nodeTree = cloneTree();
+      renderAssistanceSidebar({ ...props, isShort: false, nodeTree });
+      const livechatNode = nodeTree.children.find(
+        (node) => node.id === 'livechat',
+      );
+      expect(livechatNode.url).toBe(digitalAgentUrl);
+      expect(livechatNode.isExternal).toBe(true);
+      livechatNode.onClick();
+      expect(
+        mockOpenLiveChat(),
+      ).not.toHaveBeenCalled();
+    });
+
+    it('should open the livechat when Console v8 is not available', () => {
+      const nodeTree = cloneTree();
+      renderAssistanceSidebar({ ...props, isShort: false, nodeTree });
+      const livechatNode = nodeTree.children.find(
+        (node) => node.id === 'livechat',
+      );
+      expect(livechatNode.url).toBeUndefined();
+      livechatNode.onClick();
+      expect(mockOpenLiveChat()).toHaveBeenCalled();
     });
 
     it('should keep the legacy tickets links when Console v8 is not available', () => {

@@ -74,6 +74,16 @@ const AssistanceSidebar: React.FC<ComponentProps<AssistanceProps>> = ({
           node.onClick = () => trackNode('assistance_status');
           break;
         case 'livechat':
+          // Livechat is redirected to the Console v8 support page on EU only
+          if (region === 'EU' && digitalAgentUrl) {
+            node.url = digitalAgentUrl;
+            node.isExternal = true;
+            node.onClick = () => {
+              trackNode('assistance_live_chat');
+              closeNavigationSidebar();
+            };
+            break;
+          }
           node.onClick = () => {
             shell.getPlugin('ux').openLiveChat();
             setChatbotReduced(false);
