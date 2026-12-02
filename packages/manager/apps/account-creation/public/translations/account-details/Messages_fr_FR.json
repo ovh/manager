@@ -129,7 +129,7 @@
   "account_details_ch_error_group_required": "Saisissez l'IDE du groupe TVA ou du siège.",
   "account_details_ch_error_group_same_uid": "Même IDE : choisissez la deuxième option.",
   "account_details_ch_error_group_format": "Format d'IDE invalide.",
-  "account_details_ch_vat_choice_restricted": "Un numéro de TVA nécessite un IDE de type CHE.",
+  "account_details_ch_vat_choice_restricted": "Un numéro ADM n'est pas un numéro de TVA.",
   "account_details_ch_rules_error": "Les informations de votre compte n'ont pas pu être chargées. Réessayez.",
   "account_details_ch_rules_retry": "Réessayer"
 }
