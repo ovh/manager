@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.211.0](https://github.com/ovh/manager/compare/@ovh-ux/manager-container-app@0.210.0...@ovh-ux/manager-container-app@0.211.0) (2026-12-03)
+
+
+### Features
+
+* **container:** redirect v6 livechat to Console v8 support page ([198858c](https://github.com/ovh/manager/commit/198858cd1f3700bab099ffd9a6b16b547528e622)), closes [#MANAGER-23345](https://github.com/ovh/manager/issues/MANAGER-23345)
+
+
+
+
+
 # [0.210.0](https://github.com/ovh/manager/compare/@ovh-ux/manager-container-app@0.209.0...@ovh-ux/manager-container-app@0.210.0) (2026-12-01)
 
 
