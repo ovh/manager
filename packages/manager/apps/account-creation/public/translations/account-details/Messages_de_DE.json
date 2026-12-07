@@ -109,8 +109,9 @@
   "account_details_error_identical_digits": "Diese Nummer darf nicht aus einer einzigen wiederholten Ziffer bestehen.",
   "account_details_error_sequential_digits": "Diese Nummer darf keine Folge aufeinanderfolgender Ziffern sein.",
   "account_details_error_kdv_choice": "Geben Sie an, ob Ihre Organisation über eine KDV-Nummer verfügt.",
-  "account_details_de_info": "Mindestens eine dieser Identifikationsnummern ist erforderlich: W-IdNr., Registernummer oder USt-IdNr.",
-  "account_details_de_nin_label": "Wirtschafts-Identifikationsnummer (W-IdNr.)",
+  "account_details_de_info": "Mindestens eine dieser Angaben ist erforderlich: W-IdNr. oder Steuernummer, Registernummer oder USt-IdNr.",
+  "account_details_de_nin_label": "W-IdNr. oder Steuernummer",
+  "account_details_de_nin_hint": "Ihre Wirtschafts-Identifikationsnummer (W-IdNr., zum Beispiel DE123456789-00001) oder Ihre Steuernummer vom Finanzamt (Steuernummer, zum Beispiel 21/815/08150)",
   "account_details_de_court_label": "Registergericht",
   "account_details_de_court_placeholder": "Wählen Sie ein Registergericht aus",
   "account_details_de_court_unavailable": "{{name}} (nicht verfügbar)",
@@ -123,5 +124,6 @@
   "account_details_de_no_vat_administration": "Diese Behörde hat keine Umsatzsteuer-Identifikationsnummer (USt-IdNr.).",
   "account_details_de_error_court_required": "Wählen Sie das Registergericht für diese Nummer aus.",
   "account_details_de_error_cnin_required": "Geben Sie die zum ausgewählten Gericht passende Registernummer ein.",
-  "account_details_de_error_vat_required_or_tick": "Geben Sie Ihre USt-IdNr. ein oder aktivieren Sie das oben stehende Kontrollkästchen."
+  "account_details_de_error_vat_required_or_tick": "Geben Sie Ihre USt-IdNr. ein oder aktivieren Sie das oben stehende Kontrollkästchen.",
+  "account_details_de_error_nin_format": "Geben Sie eine W-IdNr. (zum Beispiel DE123456789-00001) oder eine Steuernummer (zum Beispiel 21/815/08150) ein."
 }
