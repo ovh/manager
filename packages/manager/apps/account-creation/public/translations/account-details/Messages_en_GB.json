@@ -109,8 +109,9 @@
   "account_details_error_identical_digits": "This number cannot consist of a single repeated digit.",
   "account_details_error_sequential_digits": "This number cannot be a sequence of consecutive digits.",
   "account_details_error_kdv_choice": "Indicate whether your organisation has a KDV number.",
-  "account_details_de_info": "At least one of these identifiers is mandatory: W-IdNr., register number or USt-IdNr.",
-  "account_details_de_nin_label": "Economic identification number (W-IdNr.)",
+  "account_details_de_info": "At least one of these identifiers is mandatory: W-IdNr. or Steuernummer, register number or USt-IdNr.",
+  "account_details_de_nin_label": "W-IdNr. or Steuernummer",
+  "account_details_de_nin_hint": "Your economic identification number (W-IdNr., for example DE123456789-00001) or your tax number from the tax office (Steuernummer, for example 21/815/08150)",
   "account_details_de_court_label": "Register court (Registergericht)",
   "account_details_de_court_placeholder": "Select a register court",
   "account_details_de_court_unavailable": "{{name}} (unavailable)",
@@ -123,5 +124,6 @@
   "account_details_de_no_vat_administration": "This administration does not have a VAT identification number (USt-IdNr.).",
   "account_details_de_error_court_required": "Select the register court for this number.",
   "account_details_de_error_cnin_required": "Enter the register number corresponding to the selected court.",
+  "account_details_de_error_nin_format": "Enter a W-IdNr. (for example DE123456789-00001) or a Steuernummer (for example 21/815/08150).",
   "account_details_de_error_vat_required_or_tick": "Enter your USt-IdNr. or tick the box above."
 }

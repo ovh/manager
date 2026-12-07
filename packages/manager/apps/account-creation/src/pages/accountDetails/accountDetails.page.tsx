@@ -566,13 +566,21 @@ function AccountDetailsForm({
             onOdsChange={germanScope ? toIdentifier(onChange) : onChange}
             onOdsBlur={onBlur}
           />
+          {germanScope && (
+            <OdsText preset="caption">
+              {t('account_details_de_nin_hint')}
+            </OdsText>
+          )}
           {errors.nationalIdentificationNumber &&
             rules?.nationalIdentificationNumber && (
               <OdsText className="text-critical leading-[0.8]" preset="caption">
-                {renderTranslatedZodError(
-                  errors.nationalIdentificationNumber.message,
-                  rules?.nationalIdentificationNumber,
-                )}
+                {germanScope &&
+                errors.nationalIdentificationNumber.message === 'error_pattern'
+                  ? t('account_details_de_error_nin_format')
+                  : renderTranslatedZodError(
+                      errors.nationalIdentificationNumber.message,
+                      rules?.nationalIdentificationNumber,
+                    )}
               </OdsText>
             )}
         </OdsFormField>

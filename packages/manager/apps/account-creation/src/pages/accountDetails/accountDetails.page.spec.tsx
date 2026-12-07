@@ -189,7 +189,9 @@ const germanRules = (legalform?: string) => {
   return [
     rule('organisation', { mandatory: true, maxLength: 60 }),
     rule('nationalIdentificationNumber', {
-      regularExpression: '^DE[0-9]{9}-[0-9]{5}$',
+      // Same regular expression as the rules of the API.
+      regularExpression:
+        '^(DE\\d{9}-\\d{5}|\\d{13}|\\d{10,11}|\\d{2}/\\d{3}/\\d{5}|\\d{2}/\\d{4}/\\d{4}|\\d{2}/\\d{4}/\\d{5}|\\d{3}/\\d{3}/\\d{4}|\\d{3}/\\d{3}/\\d{5}|\\d{3}/\\d{4}/\\d{4})$',
     }),
     ...(legalform === 'administration'
       ? []
@@ -214,14 +216,14 @@ const rulesFor = (params: RulesParam) =>
     ].map((entry) => [entry.fieldName, entry]),
   );
 
-const renderPage = (legalForm: string) => {
+const renderPage = (legalForm: string, country = 'DE') => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   const context = ({
     legalForm,
-    country: 'DE',
-    ovhSubsidiary: 'DE',
+    country,
+    ovhSubsidiary: country,
     language: 'de_DE',
     isSMSConsentAvailable: false,
     setLegalForm: vi.fn(),
@@ -332,6 +334,116 @@ describe('AccountDetailsPage — German head office', () => {
       expect(getGermanRegistersByCourt).toHaveBeenCalledTimes(register ? 1 : 0);
     },
   );
+
+  it.each([
+    'corporation',
+    'personalcorporation',
+    'association',
+    'administration',
+  ])(
+    'should_show_steuernummer_hint_under_field_when_%s_form_shows_nin',
+    async (legalForm) => {
+      renderPage(legalForm);
+      await screen.findByRole('textbox', { name: NIN });
+      expect(
+        screen.getByText('account_details_de_nin_hint'),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it('should_not_show_steuernummer_hint_when_account_is_not_german', async () => {
+    mocks.me = { ...mocks.me, country: 'GB', language: 'en_GB' };
+    vi.mocked(getRules).mockResolvedValue(
+      Object.fromEntries(
+        [
+          rule('country', { mandatory: true, in: ['GB'] }),
+          rule('language', { mandatory: true, in: ['en_GB'] }),
+          rule('nationalIdentificationNumber'),
+        ].map((entry) => [entry.fieldName, entry]),
+      ),
+    );
+    renderPage('individual', 'GB');
+    await screen.findByRole('textbox', {
+      name: 'account_details_field_nationalIdentificationNumber',
+    });
+    expect(screen.queryByText('account_details_de_nin_hint')).toBeNull();
+    expect(screen.queryByText(NIN)).toBeNull();
+  });
+
+  const NIN_FORMAT = 'account_details_de_error_nin_format';
+
+  it.each([
+    'DE123456789-00001',
+    '21/815/08150',
+    '123/456/78901',
+    '21/8150/0815',
+    '2181508150',
+    '21815081501',
+    '2181508150123',
+  ])('should_accept_%s_when_typed_as_w_idnr_or_steuernummer', async (value) => {
+    await openPage('corporation');
+    type(NIN, value);
+    fireEvent.blur(textbox(NIN));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(screen.queryByText(NIN_FORMAT)).toBeNull();
+    expect(screen.queryByText('error_pattern')).toBeNull();
+    expect(textbox(NIN)).toHaveValue(value);
+  });
+
+  it('should_strip_spaces_when_steuernummer_is_typed_with_spaces', async () => {
+    await openPage('association');
+    type(NIN, '21 815 08150');
+    fireEvent.blur(textbox(NIN));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(textbox(NIN)).toHaveValue('2181508150');
+    expect(screen.queryByText(NIN_FORMAT)).toBeNull();
+  });
+
+  it.each([
+    '12345',
+    'DE12345',
+    '21-815-08150',
+    '21.815.08150',
+    '21/815/081',
+    '12/345/6789',
+    '123/4567/89012',
+    'ABC',
+    'DE123456789',
+    '21//815/08150',
+  ])(
+    'should_refuse_%s_with_german_reason_when_it_matches_neither_format',
+    async (value) => {
+      await openPage('corporation');
+      type(NIN, value);
+      fireEvent.blur(textbox(NIN));
+      expect(await screen.findByText(NIN_FORMAT)).toBeInTheDocument();
+      expect(screen.queryByText('error_pattern')).toBeNull();
+      await waitFor(() => expect(confirmButton()).toBeDisabled());
+    },
+  );
+
+  it('should_keep_generic_pattern_error_when_nin_is_refused_outside_germany', async () => {
+    mocks.me = { ...mocks.me, country: 'GB', language: 'en_GB' };
+    vi.mocked(getRules).mockResolvedValue(
+      Object.fromEntries(
+        [
+          rule('country', { mandatory: true, in: ['GB'] }),
+          rule('language', { mandatory: true, in: ['en_GB'] }),
+          rule('nationalIdentificationNumber', {
+            regularExpression: '^[0-9]{3}$',
+          }),
+        ].map((entry) => [entry.fieldName, entry]),
+      ),
+    );
+    renderPage('individual', 'GB');
+    const field = await screen.findByRole('textbox', {
+      name: 'account_details_field_nationalIdentificationNumber',
+    });
+    fireEvent.change(field, { target: { value: '12' } });
+    fireEvent.blur(field);
+    expect(await screen.findByText('error_pattern')).toBeInTheDocument();
+    expect(screen.queryByText(NIN_FORMAT)).toBeNull();
+  });
 
   it('individual: no identifier, no box', async () => {
     renderPage('individual');
@@ -488,6 +600,53 @@ describe('AccountDetailsPage — German head office', () => {
         vat: '',
       }),
     );
+  });
+
+  it('should_send_steuernummer_unchanged_when_company_submits_with_only_a_steuernummer', async () => {
+    await openPage('corporation');
+    fireEvent.click(
+      screen.getByRole('checkbox', {
+        name: 'account_details_de_no_vat_corporation',
+      }),
+    );
+    type(NIN, '21/815/08150');
+    const body = await sentBody();
+    expect(body).toEqual(
+      expect.objectContaining({
+        nationalIdentificationNumber: '21/815/08150',
+        vat: '',
+      }),
+    );
+    expect(body.companyNationalIdentificationNumber ?? '').toBe('');
+  });
+
+  it('should_block_submit_when_steuernummer_is_refused_and_is_the_only_identifier', async () => {
+    await openPage('corporation');
+    type(NIN, '12345');
+    fireEvent.blur(textbox(NIN));
+    fireEvent.click(
+      screen.getByRole('checkbox', {
+        name: 'account_details_de_no_vat_corporation',
+      }),
+    );
+    await screen.findByText('account_details_de_error_nin_format');
+    await waitFor(() => expect(confirmButton()).toBeDisabled());
+    expect(putMe).not.toHaveBeenCalled();
+  });
+
+  it('should_send_no_request_when_steuernummer_is_refused_after_the_box_is_ticked', async () => {
+    await openPage('corporation');
+    fireEvent.click(
+      screen.getByRole('checkbox', {
+        name: 'account_details_de_no_vat_corporation',
+      }),
+    );
+    type(NIN, '12345');
+    fireEvent.blur(textbox(NIN));
+    await screen.findByText('account_details_de_error_nin_format');
+    fireEvent.click(confirmButton());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    expect(putMe).not.toHaveBeenCalled();
   });
 
   it('shows an error when the court list cannot be loaded', async () => {
