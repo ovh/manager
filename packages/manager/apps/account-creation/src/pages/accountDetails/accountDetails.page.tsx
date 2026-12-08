@@ -94,9 +94,11 @@ import {
 import ExitGuard from '@/components/exitGuard/ExitGuard.component';
 import InvalidationRedirectGuard from '@/components/invalidationRedirectGuard/InvalidationRedirectGuard.component';
 import * as germany from '@/helpers/germany/germanyHelper';
+import * as ukraine from '@/helpers/ukraine/ukraineHelper';
 import { useGermanRegisterCourts } from '@/data/hooks/useGermanRegisterCourts';
 import VatSelect from './vatSelect/VatSelect.component';
 import TurkeyIdentifierFields from './turkeyIdentifiers/TurkeyIdentifierFields.component';
+import UkraineIdentifierFields from './ukraineIdentifiers/UkraineIdentifierFields.component';
 import EinvoicingAddressSelect from './einvoicingAddressSelect/EinvoicingAddressSelect.component';
 import GermanRegisterId, {
   GermanRegisterIdValue,
@@ -157,6 +159,18 @@ function AccountDetailsForm({
   // USt-IdNr. is asked: its rule is not checked and the VAT is sent empty.
   const [noVat, setNoVat] = useState(false);
   const noVatSwitched = useRef(false);
+  const [notVatPayer, setNotVatPayer] = useState(false);
+  const notVatPayerSwitched = useRef(false);
+  const [ukraineServerErrors, setUkraineServerErrors] = useState<
+    ukraine.UkraineServerErrors
+  >({});
+  const ukraineScope = ukraine.isScope(formCountry, legalForm, rules);
+  const clearUkraineServerError = (name: keyof ukraine.UkraineServerErrors) =>
+    setUkraineServerErrors((previous) => {
+      const next = { ...previous };
+      delete next[name];
+      return next;
+    });
 
   const zodSchema = useMemo(() => {
     const baseSchema = getZodSchemaFromRule(
@@ -172,8 +186,13 @@ function AccountDetailsForm({
       // requiredness is enforced by isEinvoicingSelectionMissing, not the schema
       einvoicingBillingAddress: z.string().optional(),
       ...turkeySchemaFields(rules, { country: formCountry, legalForm }),
+      ...ukraine.ukraineSchemaFields(rules, {
+        country: formCountry,
+        legalForm,
+        notVatPayer,
+      }),
     });
-  }, [rules, noVat, formCountry, legalForm]);
+  }, [rules, noVat, notVatPayer, formCountry, legalForm]);
 
   function renderTranslatedZodError(message: string | undefined, rule: Rule) {
     if (!message) return undefined;
@@ -292,6 +311,9 @@ function AccountDetailsForm({
   useEffect(() => {
     if (noVatSwitched.current) trigger('vat');
   }, [noVat, trigger]);
+  useEffect(() => {
+    if (notVatPayerSwitched.current) trigger('vat');
+  }, [notVatPayer, trigger]);
   const [registerId, setRegisterId] = useState<GermanRegisterIdValue>({
     court: '',
     number: '',
@@ -432,6 +454,8 @@ function AccountDetailsForm({
       updateRulesParams('country', country);
       // Another head office, another « no USt-IdNr. » answer.
       setNoVat(false);
+      setNotVatPayer(false);
+      setUkraineServerErrors({});
       if (country !== currentUser.country) {
         setValue('language', '');
       }
@@ -485,6 +509,13 @@ function AccountDetailsForm({
       window.location.assign(redirectionUrl!);
     },
     onError: (error, variables) => {
+      if (ukraineScope) {
+        const refused = ukraine.serverErrors(
+          (error as { response?: { data?: { message?: string } } })?.response
+            ?.data?.message,
+        );
+        if (Object.keys(refused).length) setUkraineServerErrors(refused);
+      }
       // Any 400 while an address was selected is treated as "address no longer
       // active in the PPF directory" (RG6): re-prompt instead of the generic
       // error. TODO(back): use the backend's specific error code once available.
@@ -531,9 +562,14 @@ function AccountDetailsForm({
       ...(germany.isGermany(country)
         ? germany.droppedIdentifiers(rules, currentUser)
         : {}),
+      ...(ukraine.isIndividualScope(country, legalForm, rules) && {
+        nationalIdentificationNumber: '',
+        vat: '',
+      }),
       ...formData,
       // Spec §3: the box ticked, the VAT (out of the schema) is sent empty.
       ...(germanScope && noVat && { vat: '' }),
+      ...(ukraineScope && notVatPayer && { vat: '' }),
     } as unknown) as FormData);
   };
 
@@ -723,6 +759,7 @@ function AccountDetailsForm({
             !separateSIRENAndSIRET &&
             !turkishCompany &&
             !germanScope &&
+            !ukraineScope &&
             ninField}
           {rules?.sex?.mandatory && (
             <Controller
@@ -846,6 +883,26 @@ function AccountDetailsForm({
                 legalForm={legalForm}
                 kdvChoice={kdvChoice}
                 vat={watch('vat') ?? ''}
+              />
+            )}
+            {ukraineScope && (
+              <UkraineIdentifierFields
+                control={control}
+                errors={errors}
+                rules={rules}
+                legalForm={legalForm}
+                notVatPayer={notVatPayer}
+                onNotVatPayerChange={(next) => {
+                  notVatPayerSwitched.current = true;
+                  setValue('vat', '', {
+                    shouldDirty: true,
+                    shouldTouch: notVatPayer,
+                  });
+                  clearUkraineServerError('vat');
+                  setNotVatPayer(next);
+                }}
+                serverErrors={ukraineServerErrors}
+                onFieldChange={clearUkraineServerError}
               />
             )}
             <Controller
@@ -1136,6 +1193,7 @@ function AccountDetailsForm({
             {!showEinvoicingSection &&
               !turkishCompany &&
               !germanScope &&
+              !ukraineScope &&
               vatField}
             {rules?.purposeOfPurchase && (
               <Controller

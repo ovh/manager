@@ -112,5 +112,14 @@
   "account_details_de_no_vat_administration": "Cette administration n'a pas de numéro d'identification TVA (USt-IdNr.).",
   "account_details_de_error_court_required": "Sélectionnez le tribunal du registre pour ce numéro.",
   "account_details_de_error_cnin_required": "Saisissez le numéro de registre correspondant au tribunal sélectionné.",
-  "account_details_de_error_vat_required_or_tick": "Saisissez votre USt-IdNr. ou cochez la case ci-dessus."
+  "account_details_de_error_vat_required_or_tick": "Saisissez votre USt-IdNr. ou cochez la case ci-dessus.",
+  "account_details_ua_nin_label": "Numéro fiscal (Податковий номер)",
+  "account_details_ua_nin_hint_corporation": "EDRPOU (8 chiffres), RNOKPP (10 chiffres, entrepreneur individuel) ou numéro de compte (9 chiffres)",
+  "account_details_ua_nin_hint_organisation": "EDRPOU (8 chiffres) ou numéro de compte (9 chiffres)",
+  "account_details_ua_not_vat_payer": "Je ne suis pas assujetti à la TVA en Ukraine",
+  "account_details_ua_vat_label": "ІПН платника ПДВ",
+  "account_details_ua_vat_hint": "Numéro fiscal individuel (ІПН) figurant sur votre certificat d'enregistrement à la TVA.",
+  "account_details_error_ukraine_nin_pattern": "Le numéro fiscal doit être un EDRPOU (8 chiffres), un numéro de compte (9 chiffres) ou un RNOKPP (10 chiffres).",
+  "account_details_error_ukraine_vat_required_or_tick": "Saisissez votre ІПН платника ПДВ ou cochez « Je ne suis pas assujetti à la TVA en Ukraine ».",
+  "account_details_error_ukraine_vat_pattern": "L'ІПН doit comporter 12, 10 ou 9 chiffres, sans préfixe UA."
 }
