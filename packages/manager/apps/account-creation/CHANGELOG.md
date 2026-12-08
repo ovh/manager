@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.19.0](https://github.com/ovh/manager/compare/@ovh-ux/manager-account-creation-app@0.18.0...@ovh-ux/manager-account-creation-app@0.19.0) (2026-12-08)
+
+
+### Features
+
+* **account-creation:** name the Steuernummer in the German W-IdNr. field ([377a3b0](https://github.com/ovh/manager/commit/377a3b0245216ba5a938f429d913eb732404c547)), closes [#CM-608](https://github.com/ovh/manager/issues/CM-608)
+
+
+
+
+
 # [0.18.0](https://github.com/ovh/manager/compare/@ovh-ux/manager-account-creation-app@0.17.0...@ovh-ux/manager-account-creation-app@0.18.0) (2026-11-30)
 
 
