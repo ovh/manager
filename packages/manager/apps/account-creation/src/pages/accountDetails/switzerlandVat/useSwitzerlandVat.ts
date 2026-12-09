@@ -23,6 +23,8 @@ const snake = (code: string) =>
   code.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 
 type Params = {
+  /** The Swiss rules apply (feature flag): inactive, nothing is shown or sent. */
+  active: boolean;
   country?: string | null;
   legalForm?: string | null;
   rules: Partial<Record<string, Rule>>;
@@ -49,6 +51,7 @@ const refusalMessage = (error: unknown): string | undefined => {
  * the creation request. The rules decide what shows; the page only wires it.
  */
 export function useSwitzerlandVat({
+  active,
   country,
   legalForm,
   rules,
@@ -57,7 +60,7 @@ export function useSwitzerlandVat({
   current,
 }: Params) {
   const { t } = useTranslation('account-details');
-  const scope = isScope(country, legalForm);
+  const scope = active && isScope(country, legalForm);
   const uidRule = rules.nationalIdentificationNumber;
   // The rules decide: without a UID rule nothing is shown or sent.
   const shown = scope && !!uidRule;
@@ -123,13 +126,14 @@ export function useSwitzerlandVat({
   };
 
   return {
-    /** A Swiss business category: the generic UID and VAT fields never show. */
-    scope,
     shown,
     saveBlocked: shown && (choice === null || !!uidProblem || !!groupProblem),
     withIdentifiers,
     /** Identifiers `/me` holds that a Swiss category no longer describes. */
-    dropped: isSwitzerland(country) ? droppedIdentifiers(rules, current) : {},
+    dropped:
+      active && isSwitzerland(country)
+        ? droppedIdentifiers(rules, current)
+        : {},
     /** Shows the back end reason of a refusal; `false` when it gives none. */
     showRefusal: (error: unknown): boolean => {
       const message = shown ? refusalMessage(error) : undefined;
