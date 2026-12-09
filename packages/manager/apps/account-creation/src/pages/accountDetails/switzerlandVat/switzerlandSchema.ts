@@ -10,15 +10,15 @@ import { isScope } from '@/helpers/switzerland/switzerlandHelper';
 export const switzerlandSchemaFields = (
   rules: Partial<Record<string, Rule>>,
   {
+    active,
     country,
     legalForm,
-  }: { country?: string | null; legalForm?: string | null },
-) =>
-  isScope(country, legalForm)
+  }: { active: boolean; country?: string | null; legalForm?: string | null },
+): z.ZodRawShape =>
+  // Without a UID rule the generic fields stay, so their rules still apply.
+  active && isScope(country, legalForm) && rules.nationalIdentificationNumber
     ? {
         vat: z.string().optional(),
-        ...(rules.nationalIdentificationNumber && {
-          nationalIdentificationNumber: z.string().optional(),
-        }),
+        nationalIdentificationNumber: z.string().optional(),
       }
     : {};

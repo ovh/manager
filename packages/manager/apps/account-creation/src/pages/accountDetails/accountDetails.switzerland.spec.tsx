@@ -11,6 +11,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import userContext, { UserContext } from '@/context/user/user.context';
 import { getRules, RulesParam } from '@/data/api/rules';
+import { getFeatureFlag } from '@/data/api/featureFlag';
 import { putMe } from '@/data/api/me';
 import { Rule } from '@/types/rule';
 import AccountDetailsPage from './accountDetails.page';
@@ -36,6 +37,7 @@ vi.mock('react-i18next', () => ({
 }));
 
 vi.mock('@/data/api/rules', () => ({ getRules: vi.fn() }));
+vi.mock('@/data/api/featureFlag', () => ({ getFeatureFlag: vi.fn() }));
 vi.mock('@/data/api/suggestion', () => ({
   getGermanRegistersByCourt: vi.fn(),
 }));
@@ -200,6 +202,7 @@ describe('AccountDetailsPage: Swiss head office', () => {
       phoneCountry: 'CH',
     };
     vi.mocked(getRules).mockImplementation(async (params) => rulesFor(params));
+    vi.mocked(getFeatureFlag).mockResolvedValue(true);
     vi.mocked(putMe).mockResolvedValue({} as never);
   });
 
@@ -976,6 +979,228 @@ describe('AccountDetailsPage: Swiss head office', () => {
       await sentBody();
       await waitFor(() => expect(mocks.addError).toHaveBeenCalledTimes(1));
       expect(screen.queryByText(WRONG_DIGIT)).toBeNull();
+    });
+  });
+  describe('feature flag swiss-account-rules is not active', () => {
+    const MESSAGE = 'account_details_ch_rules_error';
+    const RETRY = 'account_details_ch_rules_retry';
+    const refusal = (message: string) =>
+      Object.assign(new Error('Request failed'), {
+        response: { status: 400, data: { message } },
+      });
+
+    describe.each([
+      ['inactive', () => vi.mocked(getFeatureFlag).mockResolvedValue(false)],
+      [
+        'failed',
+        () => vi.mocked(getFeatureFlag).mockRejectedValue(new Error('Timeout')),
+      ],
+    ])('when the flag is %s', (_name, setFlag) => {
+      beforeEach(() => {
+        setFlag();
+      });
+
+      it('should_show_the_generic_vat_and_uid_fields_when_the_account_is_swiss', async () => {
+        await openPage('corporation');
+        expect(textbox(GENERIC_VAT)).toBeInTheDocument();
+        expect(textbox(GENERIC_NIN)).toBeInTheDocument();
+      });
+
+      it('should_show_no_uid_block_and_no_vat_choice_when_the_account_is_swiss', async () => {
+        await openPage('corporation');
+        expect(screen.queryByRole('textbox', { name: UID })).toBeNull();
+        expect(screen.queryByRole('textbox', { name: GROUP })).toBeNull();
+        expect(screen.queryByRole('radiogroup')).toBeNull();
+      });
+
+      it('should_not_block_the_creation_by_a_vat_choice_when_the_generic_fields_are_filled', async () => {
+        await openPage('corporation');
+        type(GENERIC_NIN, 'CHE123456788');
+        type(GENERIC_VAT, 'CHE100112220');
+        await waitFor(() => expect(confirmButton()).toBeEnabled());
+      });
+
+      it('should_check_the_generic_vat_with_the_rule_format_when_the_account_is_swiss', async () => {
+        await openPage('corporation');
+        type(GENERIC_NIN, 'CHE123456788');
+        type(GENERIC_VAT, 'CHE100112220');
+        await waitFor(() => expect(confirmButton()).toBeEnabled());
+        type(GENERIC_VAT, 'not-a-vat');
+        await waitFor(() => expect(confirmButton()).toBeDisabled());
+      });
+
+      it('should_send_the_generic_fields_as_typed_when_the_account_is_swiss', async () => {
+        await openPage('corporation');
+        type(GENERIC_NIN, 'CHE123456788');
+        type(GENERIC_VAT, 'CHE100112220');
+        const body = await sentBody();
+        expect(body).toEqual(
+          expect.objectContaining({
+            nationalIdentificationNumber: 'CHE123456788',
+            vat: 'CHE100112220',
+          }),
+        );
+      });
+
+      it('should_not_send_the_identifiers_me_holds_empty_when_the_category_is_individual', async () => {
+        mocks.me = {
+          ...mocks.me,
+          vat: 'CHE100112220',
+          nationalIdentificationNumber: 'CHE123456788',
+        };
+        renderPage('individual');
+        fireEvent.click(
+          await screen.findByRole('checkbox', {
+            name: 'account_details_field_confirm_send',
+          }),
+        );
+        const body = await sentBody();
+        expect(body).not.toHaveProperty('vat');
+        expect(body).not.toHaveProperty('nationalIdentificationNumber');
+      });
+
+      it('should_show_the_generic_notification_and_no_reason_when_the_backend_refuses', async () => {
+        vi.mocked(putMe).mockRejectedValue(
+          refusal('Invalid nationalIdentificationNumber: wrong check digit'),
+        );
+        await openPage('corporation');
+        type(GENERIC_NIN, 'CHE123456789');
+        type(GENERIC_VAT, 'CHE100112220');
+        await sentBody();
+        await waitFor(() => expect(mocks.addError).toHaveBeenCalledTimes(1));
+        expect(
+          screen.queryByText(
+            'Invalid nationalIdentificationNumber: wrong check digit',
+          ),
+        ).toBeNull();
+      });
+
+      it('should_keep_the_skeleton_without_message_when_the_rules_request_fails', async () => {
+        vi.mocked(getRules).mockRejectedValue(new Error('Boom'));
+        renderPage('corporation');
+        await waitFor(() => expect(getRules).toHaveBeenCalled());
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(screen.queryByText(MESSAGE)).toBeNull();
+        expect(screen.queryByRole('button', { name: RETRY })).toBeNull();
+        expect(screen.queryByTestId('confirm-btn')).toBeNull();
+      });
+
+      it('should_send_the_same_rules_request_when_the_flag_is_not_active', async () => {
+        await openPage('corporation');
+        expect(getRules).toHaveBeenLastCalledWith({
+          country: 'CH',
+          language: 'fr_FR',
+          legalform: 'corporation',
+          ovhSubsidiary: 'CH',
+          phoneCountry: 'CH',
+        });
+      });
+    });
+
+    it('should_show_the_form_of_master_when_the_flag_answers_after_the_skeleton', async () => {
+      let answer: (active: boolean) => void = () => {};
+      vi.mocked(getFeatureFlag).mockReturnValue(
+        new Promise<boolean>((resolve) => {
+          answer = resolve;
+        }),
+      );
+      renderPage('corporation');
+      await waitFor(() => expect(getRules).toHaveBeenCalled());
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(screen.queryByTestId('confirm-btn')).toBeNull();
+      await act(async () => answer(false));
+      expect(await screen.findByTestId('confirm-btn')).toBeInTheDocument();
+      expect(textbox(GENERIC_VAT)).toBeInTheDocument();
+      expect(screen.queryByRole('radiogroup')).toBeNull();
+    });
+  });
+
+  describe('feature flag swiss-account-rules is active', () => {
+    it('should_wait_for_the_flag_and_show_the_swiss_block_when_it_answers_active', async () => {
+      let answer: (active: boolean) => void = () => {};
+      vi.mocked(getFeatureFlag).mockReturnValue(
+        new Promise<boolean>((resolve) => {
+          answer = resolve;
+        }),
+      );
+      renderPage('corporation');
+      await waitFor(() => expect(getRules).toHaveBeenCalled());
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(screen.queryByTestId('confirm-btn')).toBeNull();
+      await act(async () => answer(true));
+      expect(
+        await screen.findByRole('textbox', { name: UID }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('textbox', { name: GENERIC_VAT })).toBeNull();
+    });
+
+    it('should_ask_the_flag_by_its_name_when_the_page_opens', async () => {
+      await openPage('corporation');
+      expect(getFeatureFlag).toHaveBeenCalledTimes(1);
+      expect(getFeatureFlag).toHaveBeenCalledWith('swiss-account-rules');
+    });
+
+    it('should_send_the_same_rules_request_when_the_flag_is_active', async () => {
+      await openPage('corporation');
+      expect(getRules).toHaveBeenLastCalledWith({
+        country: 'CH',
+        language: 'fr_FR',
+        legalform: 'corporation',
+        ovhSubsidiary: 'CH',
+        phoneCountry: 'CH',
+      });
+    });
+
+    it('should_show_the_generic_vat_and_send_it_when_the_rules_carry_no_uid', async () => {
+      vi.mocked(getRules).mockImplementation(async (params) => {
+        const rules = rulesFor(params);
+        delete rules.nationalIdentificationNumber;
+        return rules;
+      });
+      await openPage('corporation');
+      expect(textbox(GENERIC_VAT)).toBeInTheDocument();
+      expect(screen.queryByRole('textbox', { name: UID })).toBeNull();
+      expect(screen.queryByRole('radiogroup')).toBeNull();
+      type(GENERIC_VAT, 'CHE100112220');
+      const body = await sentBody();
+      expect(body).toEqual(expect.objectContaining({ vat: 'CHE100112220' }));
+      expect(body).not.toHaveProperty('nationalIdentificationNumber');
+    });
+
+    it('should_check_the_generic_vat_with_the_rule_format_when_the_rules_carry_no_uid', async () => {
+      vi.mocked(getRules).mockImplementation(async (params) => {
+        const rules = rulesFor(params);
+        delete rules.nationalIdentificationNumber;
+        return rules;
+      });
+      await openPage('corporation');
+      type(GENERIC_VAT, 'CHE100112220');
+      await waitFor(() => expect(confirmButton()).toBeEnabled());
+      type(GENERIC_VAT, 'not-a-vat');
+      await waitFor(() => expect(confirmButton()).toBeDisabled());
+    });
+  });
+
+  describe('a screen that is not a Swiss business screen', () => {
+    beforeEach(() => {
+      vi.mocked(getFeatureFlag).mockReturnValue(new Promise(() => {}));
+    });
+
+    it('should_never_wait_for_the_flag_when_the_account_is_not_swiss', async () => {
+      renderPage('corporation', 'DE');
+      expect(await screen.findByTestId('confirm-btn')).toBeInTheDocument();
+    });
+
+    it('should_ask_the_flag_in_parallel_with_the_rules_when_the_account_is_not_swiss', async () => {
+      vi.mocked(getRules).mockReturnValue(new Promise(() => {}));
+      renderPage('corporation', 'DE');
+      await waitFor(() => expect(getRules).toHaveBeenCalled());
+      expect(getFeatureFlag).toHaveBeenCalledWith('swiss-account-rules');
+    });
+
+    it('should_never_wait_for_the_flag_when_the_swiss_category_is_individual', async () => {
+      renderPage('individual');
+      expect(await screen.findByTestId('confirm-btn')).toBeInTheDocument();
     });
   });
 });
