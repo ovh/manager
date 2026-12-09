@@ -12,6 +12,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import userContext, { UserContext } from '@/context/user/user.context';
 import { getRules, RulesParam } from '@/data/api/rules';
+import { getFeatureFlag } from '@/data/api/featureFlag';
 import { getGermanRegistersByCourt } from '@/data/api/suggestion';
 import { putMe } from '@/data/api/me';
 import { Rule } from '@/types/rule';
@@ -41,6 +42,7 @@ vi.mock('react-i18next', () => ({
 }));
 
 vi.mock('@/data/api/rules', () => ({ getRules: vi.fn() }));
+vi.mock('@/data/api/featureFlag', () => ({ getFeatureFlag: vi.fn() }));
 vi.mock('@/data/api/suggestion', () => ({
   getGermanRegistersByCourt: vi.fn(),
 }));
@@ -290,6 +292,7 @@ describe('AccountDetailsPage — German head office', () => {
       phoneCountry: 'DE',
     };
     vi.mocked(getRules).mockImplementation(async (params) => rulesFor(params));
+    vi.mocked(getFeatureFlag).mockResolvedValue(false);
     vi.mocked(getGermanRegistersByCourt).mockResolvedValue(COURTS);
     vi.mocked(putMe).mockResolvedValue({} as never);
   });
