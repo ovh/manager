@@ -1,4 +1,5 @@
 import type { Row, Table } from '@tanstack/react-table';
+import { useTranslation } from 'react-i18next';
 
 import {
   BUTTON_SIZE,
@@ -50,29 +51,45 @@ export const getExpandable = <T,>(expandable: ExpandedProps<T>, size: TABLE_SIZE
   minSize: ROW_SIZE,
 });
 
+type SelectionCheckboxProps = {
+  checked: boolean;
+  disabled?: boolean;
+  id: string;
+  labelKey: string;
+  name: string;
+  onChange: () => void;
+};
+
+const SelectionCheckbox = ({ labelKey, ...checkboxProps }: SelectionCheckboxProps) => {
+  const { t } = useTranslation('datagrid');
+  return (
+    <Checkbox aria-label={t(labelKey)} {...checkboxProps}>
+      <CheckboxControl />
+    </Checkbox>
+  );
+};
+
 export const getRowSelection = <T,>() => ({
   id: 'row-selection',
   cell: ({ row }: { row: Row<T> }) => (
-    <Checkbox
+    <SelectionCheckbox
+      labelKey="common_row_selection_select_row"
       id={row.id}
       name={`select-${row.id}`}
       onChange={() => row.toggleSelected()}
       checked={row.getIsSelected()}
       disabled={!row.getCanSelect()}
-    >
-      <CheckboxControl />
-    </Checkbox>
+    />
   ),
   enableResizing: true,
   header: ({ table }: { table: Table<T> }) => (
-    <Checkbox
+    <SelectionCheckbox
+      labelKey="common_row_selection_select_all_rows"
       id="select-all"
       name="select-all"
       onChange={() => table.toggleAllRowsSelected()}
       checked={table.getIsAllRowsSelected()}
-    >
-      <CheckboxControl />
-    </Checkbox>
+    />
   ),
   maxSize: ROW_SIZE,
   minSize: ROW_SIZE,
