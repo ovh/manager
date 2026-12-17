@@ -14,7 +14,7 @@ Our [`package.json`](package.json) houses a collection of [run-scripts](https://
 $ yarn run generate:uapp
 
 # start the application
-$ yarn && cd packages/manager/apps/foo && yarn run start:dev
+$ yarn && cd packages/manager/apps/foo && yarn run start
 ```
 
 Now you are able to visit `http://localhost:9000/#!/foo` (route based on the module name).
