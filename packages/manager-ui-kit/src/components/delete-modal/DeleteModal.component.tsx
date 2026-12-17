@@ -20,6 +20,7 @@ import './translations/translations';
 export const DeleteModal: React.FC<DeleteModalProps> = ({
   open = true,
   serviceTypeName,
+  description,
   isLoading,
   onConfirmDelete,
   onClose,
@@ -63,7 +64,7 @@ export const DeleteModal: React.FC<DeleteModalProps> = ({
           </Message>
         )}
         <Text data-testid="manager-delete-modal-description" id="delete-modal-description">
-          {t('deleteModalDescription')}
+          {description ?? t('deleteModalDescription')}
         </Text>
         {children && <>{children}</>}
       </div>

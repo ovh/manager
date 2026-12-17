@@ -51,7 +51,40 @@ export const DeleteModalWithError = (props: DeleteModalProps) => {
   );
 };
 
-export const DeleteModalIsLoading = (props: DeleteModalProps) => {
+export const DeleteModalWithCustomDescription = (props: DeleteModalProps) => {
+  const [isOpen, setIsOpen] = useState(props.open);
+  const onOpenChange = useCallback(() => {
+    setIsOpen(!isOpen);
+  }, [isOpen]);
+  return (
+    <>
+      <Button onClick={() => setIsOpen(true)}>Open Modal</Button>
+      <DeleteModal
+        {...props}
+        description="Deleting this database will permanently erase its backups. Do you want to continue?"
+        open={isOpen}
+        onClose={onOpenChange}
+        onOpenChange={onOpenChange}
+      />
+    </>
+  );
+};
+
+DeleteModalWithCustomDescription.parameters = {
+  docs: {
+    source: {
+      code: `<DeleteModal
+  open={isOpen}
+  onClose={handleClose}
+  onConfirmDelete={() => console.log('onDelete')}
+  serviceTypeName="SQL Server"
+  description="Deleting this database will permanently erase its backups. Do you want to continue?"
+/>`,
+    },
+  },
+};
+
+export const DeleteModalIsLoading =(props: DeleteModalProps) => {
   const [isOpen, setIsOpen] = useState(props.open);
   const onOpenChange = useCallback(() => {
     setIsOpen(!isOpen);
@@ -79,6 +112,7 @@ const meta: Meta = {
     isOpen: { control: 'boolean' },
     isLoading: { control: 'boolean' },
     error: { control: 'text' },
+    description: { control: 'text' },
   },
   args: {
     onConfirmDelete: () => {
