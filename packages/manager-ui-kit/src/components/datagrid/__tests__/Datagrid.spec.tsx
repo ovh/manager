@@ -266,6 +266,22 @@ describe('Datagrid', () => {
       expect(targetDivBody).toHaveAttribute('id', 'checkbox:1');
     });
 
+    it('should give an accessible name to the selection checkboxes', () => {
+      renderDataGrid({
+        columns: mockBasicColumns,
+        data: mockData,
+        rowSelection: mockRowSelection,
+      });
+      const checkboxes = screen.getAllByRole('checkbox');
+      expect(checkboxes).toHaveLength(mockData.length + 1);
+      expect(
+        screen.getByRole('checkbox', { name: 'Sélectionner toutes les lignes' }),
+      ).toBeInTheDocument();
+      expect(screen.getAllByRole('checkbox', { name: 'Sélectionner la ligne' })).toHaveLength(
+        mockData.length,
+      );
+    });
+
     it('should disable row checkbox when enableRowSelection returns false', () => {
       const { container } = renderDataGrid({
         columns: mockBasicColumns,

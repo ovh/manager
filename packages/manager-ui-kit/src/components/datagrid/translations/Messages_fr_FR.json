@@ -10,5 +10,7 @@
   "common_search_placeholder": "Rechercher",
   "common_topbar_columns": "Colonnes",
   "common_topbar_columns_select_all": "Sélectionner tout",
+  "common_row_selection_select_all_rows": "Sélectionner toutes les lignes",
+  "common_row_selection_select_row": "Sélectionner la ligne",
   "datagrid_error_context_not_found": "Erreur de chargement, veuillez essayer plus tard."
 }
