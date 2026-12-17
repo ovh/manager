@@ -41,4 +41,9 @@ describe('Delete Modal component', () => {
     );
     expect(container.parentElement).toMatchSnapshot();
   });
+
+  it('renders modal with custom description', () => {
+    const { container } = render(<DeleteModal {...sharedProps} description="Custom description" />);
+    expect(container.parentElement).toMatchSnapshot();
+  });
 });

@@ -340,6 +340,116 @@ exports[`Delete Modal component > renders modal with children content 1`] = `
 </body>
 `;
 
+exports[`Delete Modal component > renders modal with custom description 1`] = `
+<body>
+  <div />
+  <div
+    class=_modal-backdrop
+    data-part=backdrop
+    data-scope=dialog
+    data-state=open
+    dir=ltr
+    id=dialog::r5::backdrop
+    style=z-index: calc(var(--ods-theme-overlay-z-index) + 1);
+  />
+  <div
+    class=_modal-positioner
+    data-part=positioner
+    data-scope=dialog
+    dir=ltr
+    id=dialog::r5::positioner
+    style=z-index: calc(var(--ods-theme-overlay-z-index) + 2);
+  >
+    <div
+      aria-describedby=
+      aria-labelledby=
+      aria-modal=true
+      class=_modal-content
+      data-ods=modal-content
+      data-part=content
+      data-scope=dialog
+      data-state=open
+      dir=ltr
+      id=dialog::r5::content
+      role=dialog
+      tabindex=-1
+    >
+      <div
+        class=_modal-header
+      >
+        <div
+          class=_modal-header__content
+        >
+          <h4
+            class=_text _text--heading-4
+            data-ods=text
+          >
+            Résilier serviceType ?
+          </h4>
+        </div>
+        <button
+          aria-label=Close
+          class=_button _button--neutral _button--xs _button--ghost _modal-header__close
+          data-ods=button
+          data-part=close-trigger
+          data-scope=dialog
+          dir=ltr
+          id=dialog::r5::close
+          type=button
+        >
+          <span
+            class=_icon _icon--xmark
+            data-ods=icon
+            role=presentation
+          />
+        </button>
+      </div>
+      <div
+        class=_modal-body text-left
+        data-ods=modal-body
+      >
+        <div
+          class=flex flex-col text-left
+        >
+          <div
+            class=flex flex-col gap-4
+          >
+            <p
+              class=_text _text--paragraph
+              data-ods=text
+              data-testid=manager-delete-modal-description
+              id=delete-modal-description
+            >
+              Custom description
+            </p>
+          </div>
+        </div>
+        <div
+          class=flex justify-end flex-wrap gap-4
+        >
+          <button
+            class=_button _button--critical _button--md _button--ghost mt-4
+            data-ods=button
+            data-testid=manager-delete-modal-cancel
+            type=button
+          >
+            Non, refuser
+          </button>
+          <button
+            class=_button _button--critical _button--md _button--default mt-4
+            data-ods=button
+            data-testid=manager-delete-modal-confirm
+            type=button
+          >
+            Oui, résilier
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+`;
+
 exports[`Delete Modal component > renders modal with custom service type 1`] = `
 <body>
   <div />
