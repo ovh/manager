@@ -13,8 +13,10 @@ import {
   KDV_CHOICES,
   KdvChoice,
   TurkeyIdentifier,
+  TurkeyServerErrors,
   turkeyCninKind,
   turkeyErrorKey,
+  turkeyTaxNumberKind,
   TURKEY_COUNTRY,
 } from '@/helpers/turkeyHelper';
 
@@ -31,10 +33,14 @@ type TurkeyIdentifierFieldsProps = {
   kdvChoice?: KdvChoice;
   /** The derived KDV (the VKN, or `''`), shown read-only. */
   vat: string;
+  /** The refusals of the back end, shown until the field changes. */
+  serverErrors: TurkeyServerErrors;
+  onFieldChange: (name: keyof TurkeyServerErrors) => void;
 };
 
 /**
- * Türkiye — at the top of the legal block, in this order: VKN, the KDV choice
+ * Türkiye — at the top of the legal block, in this order: VKN (VKN / TCKN for a
+ * Company), the KDV choice
  * (no default, required), the read-only KDV when the organisation has one, then
  * the MERSİS No or, for a public administration, the DETSİS No. Each one only
  * when the API returns its rule, mandatory as the rule says (the KDV choice
@@ -47,16 +53,21 @@ export default function TurkeyIdentifierFields({
   legalForm,
   kdvChoice,
   vat,
+  serverErrors,
+  onFieldChange,
 }: TurkeyIdentifierFieldsProps) {
   const { t } = useTranslation(['account-details', NAMESPACES.FORM]);
   const cninKind = turkeyCninKind(TURKEY_COUNTRY, legalForm) ?? 'mersis';
+  const taxNumberKind = turkeyTaxNumberKind(legalForm);
 
   const errorText = (
-    name: string,
+    name: keyof TurkeyServerErrors | 'kdvChoice',
     identifier: TurkeyIdentifier,
   ): string | undefined => {
     const message = errors[name]?.message as string | undefined;
-    if (!message) return undefined;
+    if (!message) {
+      return name === 'kdvChoice' ? undefined : serverErrors[name];
+    }
     const key = turkeyErrorKey(message, identifier);
     return key ? t(key) : t(message, { ns: NAMESPACES.FORM });
   };
@@ -89,7 +100,10 @@ export default function TurkeyIdentifierFields({
                 id={name}
                 value={value ?? ''}
                 hasError={!!error}
-                onOdsChange={onChange}
+                onOdsChange={(event) => {
+                  onFieldChange(name);
+                  onChange(event);
+                }}
                 onOdsBlur={onBlur}
               />
               {error && (
@@ -107,11 +121,11 @@ export default function TurkeyIdentifierFields({
     );
   };
 
-  const kdvError = errorText('kdvChoice', 'vkn');
+  const kdvError = errorText('kdvChoice', taxNumberKind);
 
   return (
     <>
-      {identifierField('nationalIdentificationNumber', 'vkn')}
+      {identifierField('nationalIdentificationNumber', taxNumberKind)}
 
       {rules?.vat && (
         <Controller
@@ -169,8 +183,25 @@ export default function TurkeyIdentifierFields({
           >
             <OdsText preset="caption">{t('account_details_field_kdv')}</OdsText>
           </label>
-          <OdsInput name="kdv" id="kdv" value={vat} isReadonly />
-          <OdsText preset="caption">{t('account_details_hint_kdv')}</OdsText>
+          <OdsInput
+            name="kdv"
+            id="kdv"
+            value={vat}
+            isReadonly
+            hasError={!!serverErrors.vat}
+          />
+          <OdsText preset="caption">
+            {t(
+              taxNumberKind === 'vkn_tckn'
+                ? 'account_details_hint_kdv_tckn'
+                : 'account_details_hint_kdv',
+            )}
+          </OdsText>
+          {serverErrors.vat && (
+            <OdsText className="text-critical leading-[0.8]" preset="caption">
+              {serverErrors.vat}
+            </OdsText>
+          )}
         </OdsFormField>
       )}
 

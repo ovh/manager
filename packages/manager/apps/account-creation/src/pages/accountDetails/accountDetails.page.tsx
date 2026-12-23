@@ -73,6 +73,8 @@ import {
   KdvChoice,
   turkeyKdvValue,
   turkeySchemaFields,
+  TurkeyServerErrors,
+  turkeyServerErrors,
 } from '@/helpers/turkeyHelper';
 import { useDetailsRedirection } from '@/hooks/redirection/useDetailsRedirection';
 import {
@@ -153,6 +155,7 @@ function AccountDetailsForm({
     currentUser.country,
   );
   const turkishCompany = isTurkishCompany(formCountry, legalForm);
+  const [turkeyRefusals, setTurkeyRefusals] = useState<TurkeyServerErrors>({});
   // Germany, spec §3: « no USt-IdNr. », unticked on creation. Ticked, no
   // USt-IdNr. is asked: its rule is not checked and the VAT is sent empty.
   const [noVat, setNoVat] = useState(false);
@@ -432,6 +435,7 @@ function AccountDetailsForm({
       updateRulesParams('country', country);
       // Another head office, another « no USt-IdNr. » answer.
       setNoVat(false);
+      setTurkeyRefusals({});
       if (country !== currentUser.country) {
         setValue('language', '');
       }
@@ -485,6 +489,14 @@ function AccountDetailsForm({
       window.location.assign(redirectionUrl!);
     },
     onError: (error, variables) => {
+      if (turkishCompany) {
+        setTurkeyRefusals(
+          turkeyServerErrors(
+            (error as { response?: { data?: { message?: string } } })?.response
+              ?.data?.message,
+          ),
+        );
+      }
       // Any 400 while an address was selected is treated as "address no longer
       // active in the PPF directory" (RG6): re-prompt instead of the generic
       // error. TODO(back): use the backend's specific error code once available.
@@ -854,6 +866,17 @@ function AccountDetailsForm({
                 legalForm={legalForm}
                 kdvChoice={kdvChoice}
                 vat={watch('vat') ?? ''}
+                serverErrors={turkeyRefusals}
+                onFieldChange={(name) =>
+                  setTurkeyRefusals((previous) => ({
+                    ...previous,
+                    [name]: undefined,
+                    // The KDV follows the tax number.
+                    ...(name === 'nationalIdentificationNumber' && {
+                      vat: undefined,
+                    }),
+                  }))
+                }
               />
             )}
             <Controller
