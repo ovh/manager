@@ -97,7 +97,7 @@
   "account_details_field_vkn": "VKN",
   "account_details_field_kdv": "KDV-Nr.",
   "account_details_field_detsis": "DETSİS-Nr.",
-  "account_details_kdv_has_corporation": "Mein Unternehmen verfügt über eine KDV-Nummer (entspricht der VKN)",
+  "account_details_kdv_has_corporation": "Mein Unternehmen verfügt über eine KDV-Nummer (entspricht der VKN / TCKN)",
   "account_details_kdv_has_association": "Mein Verein verfügt über eine KDV-Nummer (entspricht der VKN)",
   "account_details_kdv_has_administration": "Diese Behörde verfügt über eine KDV-Nummer (entspricht der VKN)",
   "account_details_kdv_none_corporation": "Mein Unternehmen hat keine KDV-Nummer",
