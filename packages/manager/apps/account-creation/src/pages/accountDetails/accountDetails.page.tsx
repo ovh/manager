@@ -48,6 +48,7 @@ import {
   usePageTracking,
 } from '@ovh-ux/manager-react-shell-client';
 import { useRules } from '@/data/hooks/useRules';
+import { useSwissAccountRules } from '@/data/hooks/useFeatureFlag';
 import { RulesParam } from '@/data/api/rules';
 import { useEinvoicingRules } from '@/data/hooks/useEinvoicingRules';
 import { useUserContext } from '@/context/user/useUser';
@@ -94,6 +95,14 @@ import {
 import ExitGuard from '@/components/exitGuard/ExitGuard.component';
 import InvalidationRedirectGuard from '@/components/invalidationRedirectGuard/InvalidationRedirectGuard.component';
 import * as germany from '@/helpers/germany/germanyHelper';
+import {
+  isScope,
+  isSwitzerland,
+} from '@/helpers/switzerland/switzerlandHelper';
+import { useSwitzerlandVat } from './switzerlandVat/useSwitzerlandVat';
+import { switzerlandSchemaFields } from './switzerlandVat/switzerlandSchema';
+import SwitzerlandVat from './switzerlandVat/SwitzerlandVat.component';
+import SwitzerlandRulesError from './switzerlandVat/SwitzerlandRulesError.component';
 import { useGermanRegisterCourts } from '@/data/hooks/useGermanRegisterCourts';
 import VatSelect from './vatSelect/VatSelect.component';
 import TurkeyIdentifierFields from './turkeyIdentifiers/TurkeyIdentifierFields.component';
@@ -107,6 +116,10 @@ type AccountDetailsFormProps = {
   isLoading: boolean;
   currentUser: Partial<User>;
   updateRulesParams: (key: keyof RulesParam, value: string) => void;
+  /** The rules could not be refreshed: nothing can be sent. */
+  isSubmitBlocked?: boolean;
+  /** The Swiss account rules apply (feature flag). */
+  swissRulesActive: boolean;
 };
 
 function AccountDetailsForm({
@@ -114,6 +127,8 @@ function AccountDetailsForm({
   isLoading,
   currentUser,
   updateRulesParams,
+  isSubmitBlocked = false,
+  swissRulesActive,
 }: AccountDetailsFormProps) {
   const { t, i18n } = useTranslation([
     'account-details',
@@ -172,8 +187,13 @@ function AccountDetailsForm({
       // requiredness is enforced by isEinvoicingSelectionMissing, not the schema
       einvoicingBillingAddress: z.string().optional(),
       ...turkeySchemaFields(rules, { country: formCountry, legalForm }),
+      ...switzerlandSchemaFields(rules, {
+        active: swissRulesActive,
+        country: formCountry,
+        legalForm,
+      }),
     });
-  }, [rules, noVat, formCountry, legalForm]);
+  }, [rules, noVat, formCountry, legalForm, swissRulesActive]);
 
   function renderTranslatedZodError(message: string | undefined, rule: Rule) {
     if (!message) return undefined;
@@ -307,6 +327,19 @@ function AccountDetailsForm({
     : null;
   const vatValue = watch('vat');
   const ninValue = watch('nationalIdentificationNumber');
+  const swiss = useSwitzerlandVat({
+    active: swissRulesActive,
+    country,
+    legalForm,
+    rules,
+    uid: String(ninValue ?? ''),
+    current: currentUser,
+    setUid: (value) =>
+      setValue('nationalIdentificationNumber', value, {
+        shouldDirty: true,
+        shouldValidate: true,
+      }),
+  });
   /** Spec §3: a USt-IdNr., or the « no USt-IdNr. » box ticked. */
   const germanVatMissing =
     germanScope &&
@@ -503,6 +536,8 @@ function AccountDetailsForm({
         return;
       }
       trackError(error.message);
+      // A Swiss account shows the reason of the refusal in the form.
+      if (swiss.showRefusal(error)) return;
       addError(
         <OdsText preset={ODS_TEXT_PRESET.paragraph}>
           {t('account_details_error_message')}
@@ -531,7 +566,8 @@ function AccountDetailsForm({
       ...(germany.isGermany(country)
         ? germany.droppedIdentifiers(rules, currentUser)
         : {}),
-      ...formData,
+      ...swiss.dropped,
+      ...(swiss.shown ? swiss.withIdentifiers(formData) : formData),
       // Spec §3: the box ticked, the VAT (out of the schema) is sent empty.
       ...(germanScope && noVat && { vat: '' }),
     } as unknown) as FormData);
@@ -731,6 +767,7 @@ function AccountDetailsForm({
             !separateSIRENAndSIRET &&
             !turkishCompany &&
             !germanScope &&
+            !swiss.shown &&
             ninField}
           {rules?.sex?.mandatory && (
             <Controller
@@ -1025,6 +1062,7 @@ function AccountDetailsForm({
                 )}
               </>
             )}
+            {swiss.shown && <SwitzerlandVat {...swiss.block} />}
             {rules?.companyNationalIdentificationNumber &&
               !turkishCompany &&
               !germanScope && (
@@ -1144,6 +1182,7 @@ function AccountDetailsForm({
             {!showEinvoicingSection &&
               !turkishCompany &&
               !germanScope &&
+              !swiss.shown &&
               vatField}
             {rules?.purposeOfPurchase && (
               <Controller
@@ -1681,7 +1720,9 @@ function AccountDetailsForm({
             !isValid ||
             !isDirty ||
             isEinvoicingSelectionMissing ||
-            germanSaveBlocked
+            germanSaveBlocked ||
+            swiss.saveBlocked ||
+            isSubmitBlocked
           }
           color={ODS_BUTTON_COLOR.primary}
           variant={ODS_BUTTON_VARIANT.default}
@@ -1725,6 +1766,9 @@ export default function AccountDetailsPage() {
     ovhSubsidiary: currentUser?.ovhSubsidiary,
     phoneCountry: country,
   });
+
+  const swissRulesFlag = useSwissAccountRules(Boolean(currentUser));
+  const swissRulesActive = swissRulesFlag.active;
 
   const {
     data: rules,
@@ -1770,6 +1814,14 @@ export default function AccountDetailsPage() {
     }
   }, [error]);
 
+  // A Swiss account is told when its rules cannot be read, and can retry;
+  // every other country keeps the skeleton.
+  const swissRulesFailed =
+    swissRulesActive && isSwitzerland(country) && !!error;
+  // A Swiss business screen waits for the flag (2 s at most), others never.
+  const swissFlagPending =
+    isScope(country, legalForm) && swissRulesFlag.isLoading;
+
   const formSkeleton = (
     <div className="flex flex-col gap-8">
       <FormGroupSkeleton />
@@ -1809,10 +1861,18 @@ export default function AccountDetailsPage() {
           <OdsText preset={ODS_TEXT_PRESET.paragraph} className="mb-6">
             {t('account_details_info_message')}
           </OdsText>
-          {!rules || isRulesLoading || isCurrentUserLoading ? (
-            formSkeleton
+          {swissRulesFailed && (
+            <SwitzerlandRulesError onRetry={() => refetchRules()} />
+          )}
+          {!rules ||
+          isRulesLoading ||
+          isCurrentUserLoading ||
+          swissFlagPending ? (
+            !swissRulesFailed && formSkeleton
           ) : (
             <AccountDetailsForm
+              isSubmitBlocked={swissRulesFailed}
+              swissRulesActive={swissRulesActive}
               rules={rules}
               isLoading={isRulesLoading || isCurrentUserLoading}
               currentUser={{

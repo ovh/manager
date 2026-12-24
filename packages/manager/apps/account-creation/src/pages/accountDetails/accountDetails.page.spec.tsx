@@ -27,6 +27,7 @@ import AccountDetailsPage from './accountDetails.page';
  */
 
 const mocks = vi.hoisted(() => ({
+  featureAvailability: vi.fn(),
   me: {} as Record<string, unknown>,
   vatMandatory: false,
 }));
@@ -72,6 +73,8 @@ vi.mock('@ovh-ux/manager-react-components', () => ({
   LinkType: { back: 'back' },
   Notifications: () => null,
   OvhSubsidiary: { IN: 'IN' },
+  useFeatureAvailability: (...args: unknown[]) =>
+    mocks.featureAvailability(...args),
   useNotifications: () => ({ addError: vi.fn(), addSuccess: vi.fn() }),
 }));
 vi.mock('@ovhcloud/ods-react', async (importOriginal) => ({
@@ -292,6 +295,10 @@ describe('AccountDetailsPage — German head office', () => {
       phoneCountry: 'DE',
     };
     vi.mocked(getRules).mockImplementation(async (params) => rulesFor(params));
+    mocks.featureAvailability.mockReturnValue({
+      data: { 'account:f1-swiss': false },
+      isLoading: false,
+    });
     vi.mocked(getGermanRegistersByCourt).mockResolvedValue(COURTS);
     vi.mocked(putMe).mockResolvedValue({} as never);
   });
