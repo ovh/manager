@@ -1767,7 +1767,7 @@ export default function AccountDetailsPage() {
     phoneCountry: country,
   });
 
-  const swissRulesFlag = useSwissAccountRules();
+  const swissRulesFlag = useSwissAccountRules(Boolean(currentUser));
   const swissRulesActive = swissRulesFlag.active;
 
   const {
@@ -1820,7 +1820,7 @@ export default function AccountDetailsPage() {
     swissRulesActive && isSwitzerland(country) && !!error;
   // A Swiss business screen waits for the flag (2 s at most), others never.
   const swissFlagPending =
-    isScope(country, legalForm) && swissRulesFlag.isPending;
+    isScope(country, legalForm) && swissRulesFlag.isLoading;
 
   const formSkeleton = (
     <div className="flex flex-col gap-8">
