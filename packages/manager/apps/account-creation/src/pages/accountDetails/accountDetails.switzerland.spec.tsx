@@ -1,5 +1,5 @@
 import { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   act,
   fireEvent,
@@ -11,7 +11,6 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import userContext, { UserContext } from '@/context/user/user.context';
 import { getRules, RulesParam } from '@/data/api/rules';
-import { getFeatureFlag } from '@/data/api/featureFlag';
 import { putMe } from '@/data/api/me';
 import { Rule } from '@/types/rule';
 import AccountDetailsPage from './accountDetails.page';
@@ -23,6 +22,11 @@ import AccountDetailsPage from './accountDetails.page';
  */
 
 const mocks = vi.hoisted(() => ({
+  featureAvailability: vi.fn(),
+  flag: {
+    value: { data: undefined, isLoading: true } as unknown,
+    listeners: new Set<() => void>(),
+  },
   me: {} as Record<string, unknown>,
   addError: vi.fn(),
   addSuccess: vi.fn(),
@@ -37,7 +41,6 @@ vi.mock('react-i18next', () => ({
 }));
 
 vi.mock('@/data/api/rules', () => ({ getRules: vi.fn() }));
-vi.mock('@/data/api/featureFlag', () => ({ getFeatureFlag: vi.fn() }));
 vi.mock('@/data/api/suggestion', () => ({
   getGermanRegistersByCourt: vi.fn(),
 }));
@@ -63,17 +66,30 @@ vi.mock(
   '@/components/invalidationRedirectGuard/InvalidationRedirectGuard.component',
   () => ({ default: ({ children }: { children: ReactNode }) => children }),
 );
-vi.mock('@ovh-ux/manager-react-components', () => ({
-  BaseLayout: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  Links: () => null,
-  LinkType: { back: 'back' },
-  Notifications: () => null,
-  OvhSubsidiary: { IN: 'IN' },
-  useNotifications: () => ({
-    addError: mocks.addError,
-    addSuccess: mocks.addSuccess,
-  }),
-}));
+vi.mock('@ovh-ux/manager-react-components', async () => {
+  const { useSyncExternalStore } = await import('react');
+  const subscribe = (listener: () => void) => {
+    mocks.flag.listeners.add(listener);
+    return () => mocks.flag.listeners.delete(listener);
+  };
+  return {
+    BaseLayout: ({ children }: { children: ReactNode }) => (
+      <div>{children}</div>
+    ),
+    Links: () => null,
+    LinkType: { back: 'back' },
+    Notifications: () => null,
+    OvhSubsidiary: { IN: 'IN' },
+    useFeatureAvailability: (...args: unknown[]) => {
+      mocks.featureAvailability(...args);
+      return useSyncExternalStore(subscribe, () => mocks.flag.value);
+    },
+    useNotifications: () => ({
+      addError: mocks.addError,
+      addSuccess: mocks.addSuccess,
+    }),
+  };
+});
 vi.mock('@ovhcloud/ods-react', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@ovhcloud/ods-react')>()),
   PhoneNumber: () => null,
@@ -192,6 +208,19 @@ const sentBody = async () => {
   return vi.mocked(putMe).mock.calls[0][0] as Record<string, unknown>;
 };
 
+const FEATURE = 'account:f1-swiss';
+const setFlag = (value: {
+  data?: Record<string, boolean>;
+  isLoading: boolean;
+}) => {
+  mocks.flag.value = value;
+  mocks.flag.listeners.forEach((listener) => listener());
+};
+const flagIs = (active: boolean) =>
+  setFlag({ data: { [FEATURE]: active }, isLoading: false });
+const flagFailed = () => setFlag({ data: undefined, isLoading: false });
+const flagLoading = () => setFlag({ data: undefined, isLoading: true });
+
 describe('AccountDetailsPage: Swiss head office', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -202,7 +231,7 @@ describe('AccountDetailsPage: Swiss head office', () => {
       phoneCountry: 'CH',
     };
     vi.mocked(getRules).mockImplementation(async (params) => rulesFor(params));
-    vi.mocked(getFeatureFlag).mockResolvedValue(true);
+    flagIs(true);
     vi.mocked(putMe).mockResolvedValue({} as never);
   });
 
@@ -981,7 +1010,7 @@ describe('AccountDetailsPage: Swiss head office', () => {
       expect(screen.queryByText(WRONG_DIGIT)).toBeNull();
     });
   });
-  describe('feature flag swiss-account-rules is not active', () => {
+  describe('feature account:f1-swiss is not active', () => {
     const MESSAGE = 'account_details_ch_rules_error';
     const RETRY = 'account_details_ch_rules_retry';
     const refusal = (message: string) =>
@@ -990,11 +1019,9 @@ describe('AccountDetailsPage: Swiss head office', () => {
       });
 
     describe.each([
-      ['inactive', () => vi.mocked(getFeatureFlag).mockResolvedValue(false)],
-      [
-        'failed',
-        () => vi.mocked(getFeatureFlag).mockRejectedValue(new Error('Timeout')),
-      ],
+      ['inactive', () => flagIs(false)],
+      ['failed', () => flagFailed()],
+      ['unanswered key', () => setFlag({ data: {}, isLoading: false })],
     ])('when the flag is %s', (_name, setFlag) => {
       beforeEach(() => {
         setFlag();
@@ -1098,46 +1125,38 @@ describe('AccountDetailsPage: Swiss head office', () => {
     });
 
     it('should_show_the_form_of_master_when_the_flag_answers_after_the_skeleton', async () => {
-      let answer: (active: boolean) => void = () => {};
-      vi.mocked(getFeatureFlag).mockReturnValue(
-        new Promise<boolean>((resolve) => {
-          answer = resolve;
-        }),
-      );
+      flagLoading();
       renderPage('corporation');
       await waitFor(() => expect(getRules).toHaveBeenCalled());
       await new Promise((resolve) => setTimeout(resolve, 50));
       expect(screen.queryByTestId('confirm-btn')).toBeNull();
-      await act(async () => answer(false));
+      act(() => flagIs(false));
       expect(await screen.findByTestId('confirm-btn')).toBeInTheDocument();
       expect(textbox(GENERIC_VAT)).toBeInTheDocument();
       expect(screen.queryByRole('radiogroup')).toBeNull();
     });
   });
 
-  describe('feature flag swiss-account-rules is active', () => {
+  describe('feature account:f1-swiss is active', () => {
     it('should_wait_for_the_flag_and_show_the_swiss_block_when_it_answers_active', async () => {
-      let answer: (active: boolean) => void = () => {};
-      vi.mocked(getFeatureFlag).mockReturnValue(
-        new Promise<boolean>((resolve) => {
-          answer = resolve;
-        }),
-      );
+      flagLoading();
       renderPage('corporation');
       await waitFor(() => expect(getRules).toHaveBeenCalled());
       await new Promise((resolve) => setTimeout(resolve, 50));
       expect(screen.queryByTestId('confirm-btn')).toBeNull();
-      await act(async () => answer(true));
+      act(() => flagIs(true));
       expect(
         await screen.findByRole('textbox', { name: UID }),
       ).toBeInTheDocument();
       expect(screen.queryByRole('textbox', { name: GENERIC_VAT })).toBeNull();
     });
 
-    it('should_ask_the_flag_by_its_name_when_the_page_opens', async () => {
+    it('should_ask_the_bff_token_once_the_user_is_known_when_the_page_opens', async () => {
       await openPage('corporation');
-      expect(getFeatureFlag).toHaveBeenCalledTimes(1);
-      expect(getFeatureFlag).toHaveBeenCalledWith('swiss-account-rules');
+      expect(mocks.featureAvailability).toHaveBeenCalledWith(
+        [FEATURE],
+        expect.objectContaining({ enabled: true }),
+      );
     });
 
     it('should_send_the_same_rules_request_when_the_flag_is_active', async () => {
@@ -1181,9 +1200,42 @@ describe('AccountDetailsPage: Swiss head office', () => {
     });
   });
 
+  describe('the flag never answers', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('should_show_the_generic_form_when_the_flag_is_still_loading_after_2_seconds', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      flagLoading();
+      renderPage('corporation');
+      await waitFor(() => expect(getRules).toHaveBeenCalled());
+      expect(screen.queryByTestId('confirm-btn')).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(2100));
+      expect(await screen.findByTestId('confirm-btn')).toBeInTheDocument();
+      expect(textbox(GENERIC_VAT)).toBeInTheDocument();
+      expect(screen.queryByRole('radiogroup')).toBeNull();
+    });
+  });
+
+  describe('the user is not known yet', () => {
+    it('should_not_enable_the_flag_call_when_there_is_no_current_user', () => {
+      mocks.me = undefined as never;
+      try {
+        renderPage('corporation');
+      } catch {
+        // only the call options matter here
+      }
+      expect(mocks.featureAvailability).toHaveBeenCalledWith(
+        [FEATURE],
+        expect.objectContaining({ enabled: false }),
+      );
+    });
+  });
+
   describe('a screen that is not a Swiss business screen', () => {
     beforeEach(() => {
-      vi.mocked(getFeatureFlag).mockReturnValue(new Promise(() => {}));
+      flagLoading();
     });
 
     it('should_never_wait_for_the_flag_when_the_account_is_not_swiss', async () => {
@@ -1195,7 +1247,10 @@ describe('AccountDetailsPage: Swiss head office', () => {
       vi.mocked(getRules).mockReturnValue(new Promise(() => {}));
       renderPage('corporation', 'DE');
       await waitFor(() => expect(getRules).toHaveBeenCalled());
-      expect(getFeatureFlag).toHaveBeenCalledWith('swiss-account-rules');
+      expect(mocks.featureAvailability).toHaveBeenCalledWith(
+        [FEATURE],
+        expect.anything(),
+      );
     });
 
     it('should_never_wait_for_the_flag_when_the_swiss_category_is_individual', async () => {
