@@ -3,6 +3,30 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.20.0](https://github.com/ovh/manager/compare/@ovh-ux/manager-account-creation-app@0.19.0...@ovh-ux/manager-account-creation-app@0.20.0) (2026-12-28)
+
+
+### Bug Fixes
+
+* **account-creation:** find the UID in a refusal that names national_identification_number ([149fc04](https://github.com/ovh/manager/commit/149fc040c923f2fe0c99831ca79c710f8a080cc6))
+* **account:** clear option 2 when the UID of a swiss account becomes an ADM number ([7749120](https://github.com/ovh/manager/commit/77491207ad32c12968f23879989f6b4bf956d141)), closes [#CM-534](https://github.com/ovh/manager/issues/CM-534)
+* **account:** say an ADM number is not a VAT number when option 2 is disabled ([e4213c3](https://github.com/ovh/manager/commit/e4213c32e19c705beddafdf562eabf9252acac47)), closes [#CM-534](https://github.com/ovh/manager/issues/CM-534)
+* **i18n:** add missing translations [CDS 1324] ([6436591](https://github.com/ovh/manager/commit/64365915311909caad4ef29883c4ce8eda663517))
+
+
+### Features
+
+* **account:** apply the swiss account rules only when the feature flag is active ([0dc1120](https://github.com/ovh/manager/commit/0dc11202687fcca7b031d922262a3da7290db452))
+* **account:** change the category of a swiss account on creation ([a499ed0](https://github.com/ovh/manager/commit/a499ed08ed6ecb990932f2f0f4d3c4b13bd3ebda)), closes [#CM-534](https://github.com/ovh/manager/issues/CM-534)
+* **account:** choose the VAT registration of a swiss account on creation ([a93c5de](https://github.com/ovh/manager/commit/a93c5de95b2a279316f07f81cb681a302dc7c550)), closes [#CM-534](https://github.com/ovh/manager/issues/CM-534)
+* **account:** enter the UID of a swiss account on creation ([3f5e98f](https://github.com/ovh/manager/commit/3f5e98ff832d2f8d484de557730f858286128acf)), closes [#CM-534](https://github.com/ovh/manager/issues/CM-534)
+* **account:** restrict the VAT registration of a swiss ADM UID on creation ([b470bfb](https://github.com/ovh/manager/commit/b470bfbc7821295654b31ca00ed4a11eef316e07)), closes [#CM-534](https://github.com/ovh/manager/issues/CM-534)
+* **account:** translate the swiss account rules in the other languages ([ce50a1c](https://github.com/ovh/manager/commit/ce50a1c2cdaa5f53d533687560d49b185d7c5472)), closes [#CM-628](https://github.com/ovh/manager/issues/CM-628)
+
+
+
+
+
 # [0.19.0](https://github.com/ovh/manager/compare/@ovh-ux/manager-account-creation-app@0.18.0...@ovh-ux/manager-account-creation-app@0.19.0) (2026-12-08)
 
 
