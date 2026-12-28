@@ -8,12 +8,13 @@ import { Rule, RuleField } from '@/types/rule';
  * The API rules drive the form (`POST /newAccount/rules`): which identifiers
  * are shown, whether they are mandatory, their format, and the account types
  * offered. For the Company, Non-profit and Public administration categories the
- * front only lays them out at the top of the legal block — the VKN
- * (`nationalIdentificationNumber`), the KDV choice, the read-only KDV (`vat`,
- * equal to the VKN) when the organisation has one, then the MERSİS No or, for
- * a public administration, the DETSİS No (`companyNationalIdentificationNumber`)
- * — and refuses what a pattern cannot express: a single repeated digit, a
- * straight run of digits.
+ * front only lays them out at the top of the legal block — the VKN, or for a
+ * Company the TCKN of a sole trader (`nationalIdentificationNumber`), the KDV
+ * choice, the read-only KDV (`vat`, the same number) when the organisation has
+ * one, then the MERSİS No or, for a public administration, the DETSİS No
+ * (`companyNationalIdentificationNumber`) — and refuses a single repeated digit or a
+ * straight run of digits. Any other refusal comes from the back end and is shown
+ * under its field.
  */
 export const TURKEY_COUNTRY = 'TR';
 
@@ -45,14 +46,20 @@ export const turkeyCninKind = (
   return legalForm === 'administration' ? 'detsis' : 'mersis';
 };
 
-/** The Turkish identifiers: the VKN, then the MERSİS No or the DETSİS No. */
-export type TurkeyIdentifier = 'vkn' | TurkeyCninKind;
+export type TurkeyTaxNumberKind = 'vkn' | 'vkn_tckn';
+
+/** A Company may be a sole trader, whose tax number is a TCKN. */
+export const turkeyTaxNumberKind = (
+  legalForm?: string | null,
+): TurkeyTaxNumberKind => (legalForm === 'corporation' ? 'vkn_tckn' : 'vkn');
+
+/** The Turkish identifiers: the tax number, then the MERSİS No or the DETSİS No. */
+export type TurkeyIdentifier = TurkeyTaxNumberKind | TurkeyCninKind;
 
 /** What the front refuses; the length and the format are the API pattern's. */
 export type TurkeyIdentifierProblem = 'identical' | 'sequence';
 
-const cleanIdentifier = (value?: string | null) =>
-  (value ?? '').replace(/\s/g, '');
+const TCKN_LENGTH = 11;
 
 /** Each digit one step from the previous one modulo 10, up or down. */
 const isStraightRun = (digits: string) => {
@@ -66,13 +73,15 @@ const isStraightRun = (digits: string) => {
 /**
  * The front check of a Turkish identifier: no single repeated digit, no
  * straight ascending or descending run (wrapping from 9 to 0). An empty value
- * is left to `mandatory`, a value that is not all digits to the API pattern.
+ * is left to `mandatory`, a value that is not all digits to the API pattern. As
+ * in the back end, a TCKN is not checked.
  */
 export const turkeyIdentifierProblem = (
   value: string | null | undefined,
 ): TurkeyIdentifierProblem | null => {
-  const digits = cleanIdentifier(value);
+  const digits = value ?? '';
   if (digits.length < 2 || !/^\d+$/.test(digits)) return null;
+  if (digits.length === TCKN_LENGTH) return null;
   if (/^(\d)\1*$/.test(digits)) return 'identical';
   if (isStraightRun(digits)) return 'sequence';
   return null;
@@ -87,11 +96,11 @@ export type KdvChoice = 'has' | 'none';
 
 export const KDV_CHOICES: KdvChoice[] = ['has', 'none'];
 
-/** The API pattern accepts the cleaned value (no pattern, or a broken one: yes). */
-const matchesRule = (digits: string, rule: Rule | undefined) => {
+/** The API pattern accepts the value (no pattern, or a broken one: yes). */
+const matchesRule = (value: string, rule: Rule | undefined) => {
   if (!rule?.regularExpression) return true;
   try {
-    return new RegExp(rule.regularExpression).test(digits);
+    return new RegExp(rule.regularExpression).test(value);
   } catch {
     return true;
   }
@@ -107,15 +116,14 @@ export const turkeyKdvValue = (
   vkn: string | null | undefined,
   vknRule: Rule | undefined,
 ) => {
-  if (choice !== 'has') return '';
-  const digits = cleanIdentifier(vkn);
   if (
-    !digits ||
-    !matchesRule(digits, vknRule) ||
-    turkeyIdentifierProblem(digits)
+    choice !== 'has' ||
+    !vkn ||
+    !matchesRule(vkn, vknRule) ||
+    turkeyIdentifierProblem(vkn)
   )
     return '';
-  return digits;
+  return vkn;
 };
 
 const VKN = 'nationalIdentificationNumber' as RuleField;
@@ -141,23 +149,22 @@ const turkeyIdentifierSchema = (rule: Rule) => {
   const checked = z
     .string()
     .superRefine((value, ctx) => {
-      const digits = cleanIdentifier(value);
-      if (!digits) {
+      if (!value) {
         if (mandatory) {
           ctx.addIssue({ code: 'custom', message: TURKEY_ERRORS.required });
         }
         return;
       }
-      if (!matchesRule(digits, rule)) {
+      if (!matchesRule(value, rule)) {
         ctx.addIssue({ code: 'custom', message: TURKEY_ERRORS.pattern });
         return;
       }
-      const problem = turkeyIdentifierProblem(digits);
+      const problem = turkeyIdentifierProblem(value);
       if (problem) {
         ctx.addIssue({ code: 'custom', message: TURKEY_ERRORS[problem] });
       }
     })
-    .transform((value) => cleanIdentifier(value) || undefined);
+    .transform((value) => value || undefined);
   return mandatory ? checked : checked.optional();
 };
 
@@ -206,3 +213,33 @@ export const turkeyErrorKey = (
       return undefined;
   }
 };
+
+export type TurkeyServerErrors = Partial<
+  Record<
+    | 'nationalIdentificationNumber'
+    | 'companyNationalIdentificationNumber'
+    | 'vat',
+    string
+  >
+>;
+
+const SERVER_FIELDS: Record<string, keyof TurkeyServerErrors> = {
+  national_identification_number: 'nationalIdentificationNumber',
+  company_national_identification_number: 'companyNationalIdentificationNumber',
+  vat: 'vat',
+};
+
+/**
+ * The refusals of a `PUT /me` 400 for the Turkish identifiers, one line per
+ * field (`national_identification_number: message`), by form field.
+ */
+export const turkeyServerErrors = (
+  message?: string | null,
+): TurkeyServerErrors =>
+  (message ?? '').split('\n').reduce((acc, line) => {
+    const match = /(?:^|\s)((?:company_)?national_identification_number|vat):\s*(.+)$/.exec(
+      line,
+    );
+    if (match) acc[SERVER_FIELDS[match[1]]] = match[2];
+    return acc;
+  }, {} as TurkeyServerErrors);

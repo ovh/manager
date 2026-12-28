@@ -97,7 +97,7 @@
   "account_details_field_vkn": "VKN",
   "account_details_field_kdv": "KDV No",
   "account_details_field_detsis": "DETSİS No",
-  "account_details_kdv_has_corporation": "My company has a KDV number (equal to the VKN)",
+  "account_details_kdv_has_corporation": "My company has a KDV number (equal to the VKN / TCKN)",
   "account_details_kdv_has_association": "My association has a KDV number (equal to the VKN)",
   "account_details_kdv_has_administration": "This administration has a KDV number (equal to the VKN)",
   "account_details_kdv_none_corporation": "My company does not have a KDV number",
