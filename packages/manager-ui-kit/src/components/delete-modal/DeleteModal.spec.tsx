@@ -20,6 +20,22 @@ describe('Delete Modal component', () => {
     expect(screen.getByTestId('manager-delete-modal-confirm')).toBeInTheDocument();
   });
 
+  it('renders the default description when no description is provided', () => {
+    render(<DeleteModal {...DeleteModalSharedProps} />);
+    expect(screen.getByTestId('manager-delete-modal-description')).not.toBeEmptyDOMElement();
+  });
+
+  it('renders the custom description instead of the default one', () => {
+    const description = 'Custom description';
+    const { rerender } = render(<DeleteModal {...DeleteModalSharedProps} />);
+    const defaultDescription = screen.getByTestId('manager-delete-modal-description').textContent;
+
+    rerender(<DeleteModal {...DeleteModalSharedProps} description={description} />);
+
+    expect(defaultDescription).not.toBe(description);
+    expect(screen.getByTestId('manager-delete-modal-description')).toHaveTextContent(description);
+  });
+
   it('renders error message in modal', async () => {
     const errorMessage = 'Error message';
     render(<DeleteModal {...DeleteModalSharedProps} error={errorMessage} />);
