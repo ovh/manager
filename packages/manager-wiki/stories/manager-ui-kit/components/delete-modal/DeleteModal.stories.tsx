@@ -84,7 +84,7 @@ DeleteModalWithCustomDescription.parameters = {
   },
 };
 
-export const DeleteModalIsLoading =(props: DeleteModalProps) => {
+export const DeleteModalIsLoading = (props: DeleteModalProps) => {
   const [isOpen, setIsOpen] = useState(props.open);
   const onOpenChange = useCallback(() => {
     setIsOpen(!isOpen);
